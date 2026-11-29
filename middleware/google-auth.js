@@ -49,7 +49,8 @@ async function verifyCode(req, code) {
   const ticket = await oauth.verifyIdToken({ idToken: tokens.id_token, audience: process.env.GOOGLE_CLIENT_ID });
   const payload = ticket.getPayload();
   const email = String(payload?.email || '').trim().toLowerCase();
-  if (!payload?.sub || !payload?.email_verified || !/^[^\s@]+@my\.cspc\.edu\.ph$/.test(email)) {
+  const hostedDomain = String(payload?.hd || '').trim().toLowerCase();
+  if (!payload?.sub || !payload?.email_verified || hostedDomain !== 'my.cspc.edu.ph' || !/^[^\s@]+@my\.cspc\.edu\.ph$/.test(email)) {
     throw new Error(`Use a verified ${CSPC_DOMAIN} Google account.`);
   }
   return {
