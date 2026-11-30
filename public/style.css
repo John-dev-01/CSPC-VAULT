@@ -4,11 +4,11 @@
   --surface: #191919;
   --surface-2: #222222;
   --surface-3: #2b2b2b;
-  --ink: #f3f3f3;
+  --ink: #ffffff;
   --muted: #a4a4a4;
-  --faint: #757575;
-  --line: rgba(241, 241, 241, .14);
-  --line-strong: rgba(241, 241, 241, .38);
+  --faint: #999999;
+  --line: rgba(255, 255, 255, .25);
+  --line-strong: rgba(255, 255, 255, .65);
   --accent: #f3f3f3;
   --accent-ink: #171717;
   --ok: #bfbfbf;
@@ -26,11 +26,11 @@
   --surface: #ffffff;
   --surface-2: #f1f1f1;
   --surface-3: #e9e9e9;
-  --ink: #1a1a1a;
-  --muted: #6c6c6c;
-  --faint: #8a8a8a;
-  --line: rgba(24, 24, 24, .13);
-  --line-strong: rgba(24, 24, 24, .36);
+  --ink: #000000;
+  --muted: #4a4a4a;
+  --faint: #5b5b5b;
+  --line: rgba(0, 0, 0, .22);
+  --line-strong: rgba(0, 0, 0, .62);
   --accent: #1a1a1a;
   --accent-ink: #ffffff;
   --ok: #646464;
@@ -50,10 +50,10 @@
 *::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
 html { min-height: 100%; background: var(--bg); }
 body { min-height: 100vh; margin: 0; color: var(--ink); background: var(--bg); font: 13.78px/1.55 var(--sans); transition: background-color .2s, color .2s; }
-html, body { cursor: url('/cursor.svg') 13 13, auto; }
+html, body { cursor: auto; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; }
-a, button, .btn, summary, [role="button"] { cursor: url('/cursor.svg') 13 13, pointer; }
+a, button, .btn, summary, [role="button"] { cursor: pointer; }
 input:not([type="checkbox"]):not([type="radio"]), textarea { cursor: text; }
 .app { display: flex; width: 100%; min-height: 100vh; background: var(--bg); }
 .content { display: flex; flex: 1; min-width: 0; flex-direction: column; }
@@ -141,8 +141,8 @@ table button.link:focus-visible {
 :root[data-theme="light"] .request-table .acts button.link:focus-visible,
 :root[data-theme="light"] table button.link:hover,
 :root[data-theme="light"] table button.link:focus-visible {
-  color: #ffffff;
-  text-shadow: 0 0 5px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .5);
+  color: #000000;
+  text-shadow: 0 0 5px rgba(0, 0, 0, .55), 0 0 12px rgba(0, 0, 0, .28);
 }
 .acts { white-space: nowrap; }
 .acts form { display: inline-block; margin: 0 12px 0 0; }
@@ -1300,84 +1300,6 @@ button:hover,
 }
 
 
-/* Keep one consistent custom cursor across the app; only its monochrome glow follows the theme. */
-:root { --forced-cursor: url('/cursor-dark.png') 4 3, default; }
-:root[data-theme="light"] { --forced-cursor: url('/cursor-light.png') 4 3, default; }
-html, body, body *, body *::before, body *::after {
-  cursor: var(--forced-cursor) !important;
-}
-
-/* Fixed theme-aware cursor: one static glowing circle across all page and hover states. */
-:root { cursor: url('/cursor.svg') 16 16, auto; }
-:root * { cursor: url('/cursor.svg') 16 16, auto !important; }
-:root a, :root button, :root .btn, :root summary, :root [role="button"] {
-  cursor: url('/cursor.svg') 16 16, pointer !important;
-}
-:root[data-theme="light"] { cursor: url('/cursor-light.svg') 16 16, auto; }
-:root[data-theme="light"] * { cursor: url('/cursor-light.svg') 16 16, auto !important; }
-:root[data-theme="light"] a,
-:root[data-theme="light"] button,
-:root[data-theme="light"] .btn,
-:root[data-theme="light"] summary,
-:root[data-theme="light"] [role="button"] {
-  cursor: url('/cursor-light.svg') 16 16, pointer !important;
-}
-
-/* Keep the same cursor while elements are hovered, focused, or pressed. */
-:root *,
-:root *:hover,
-:root *:active,
-:root *:focus,
-:root *:focus-visible,
-:root *:focus-within {
-  cursor: url('/cursor.svg') 16 16, auto !important;
-}
-:root[data-theme="light"] *,
-:root[data-theme="light"] *:hover,
-:root[data-theme="light"] *:active,
-:root[data-theme="light"] *:focus,
-:root[data-theme="light"] *:focus-visible,
-:root[data-theme="light"] *:focus-within {
-  cursor: url('/cursor-light.svg') 16 16, auto !important;
-}
-
-/* The overlay remains unchanged on hover, focus, press, and input fields. */
-:root[data-custom-cursor="active"],
-:root[data-custom-cursor="active"] *,
-:root[data-custom-cursor="active"] *:hover,
-:root[data-custom-cursor="active"] *:active,
-:root[data-custom-cursor="active"] *:focus,
-:root[data-custom-cursor="active"] *:focus-visible,
-:root[data-custom-cursor="active"] *:focus-within {
-  cursor: none !important;
-}
-#custom-cursor {
-  position: fixed;
-  z-index: 2147483647;
-  top: var(--custom-cursor-y, 0px);
-  left: var(--custom-cursor-x, 0px);
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 5px 2px rgba(255, 255, 255, .95),
-              0 0 13px 6px rgba(255, 255, 255, .58),
-              0 0 25px 11px rgba(255, 255, 255, .28);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  transition: none;
-  will-change: left, top;
-}
-#custom-cursor.is-visible { opacity: 1; }
-:root[data-custom-cursor-positioned="true"] #custom-cursor { opacity: 1; }
-:root[data-theme="light"] #custom-cursor {
-  background: #111;
-  box-shadow: 0 0 5px 2px rgba(0, 0, 0, .88),
-              0 0 13px 6px rgba(0, 0, 0, .44),
-              0 0 25px 11px rgba(0, 0, 0, .2);
-}
-
 /* Apply the final login/register layout without starting another panel movement. */
 .auth-switch-settle .auth-form-panel,
 .auth-switch-settle .auth-art-panel {
@@ -1817,10 +1739,10 @@ html[data-sidebar="hidden"] .admin-equipment-grid {
   --surface: #ffffff;
   --surface-2: #f4f4f4;
   --ink: #111111;
-  --muted: #686868;
-  --faint: #9a9a9a;
-  --line: rgba(17, 17, 17, .14);
-  --line-strong: rgba(17, 17, 17, .42);
+  --muted: #4a4a4a;
+  --faint: #5b5b5b;
+  --line: rgba(0, 0, 0, .22);
+  --line-strong: rgba(0, 0, 0, .62);
   color: #111111;
   background: #ffffff;
 }
@@ -1839,7 +1761,7 @@ html[data-sidebar="hidden"] .admin-equipment-grid {
 .auth-body .auth-welcome-logo .core { fill: currentColor; stroke: none; transform-origin: 24px 25px; animation: core-pulse 3s ease-in-out infinite; }
 .auth-body .auth-welcome-logo .core-lines { stroke: #ffffff; stroke-width: 1.5; }
 .auth-body .auth-kicker { margin-bottom: 34px; color: #111111; }
-.auth-body .auth-card > label { color: #777777; }
+.auth-body .auth-card > label { color: #555555; }
 .auth-body .auth-card input { color: #111111; border-bottom-color: rgba(17,17,17,.32); }
 .auth-body .auth-card input::placeholder { color: #858585; }
 .auth-body .auth-card input:focus { border-bottom-color: #111111; box-shadow: 0 6px 16px -14px #111111; }
@@ -2006,25 +1928,6 @@ html[data-sidebar="hidden"] .admin-equipment-grid {
 .chat-conversation-department { display: block; min-width: 0; max-width: 100%; overflow: hidden; color: var(--muted); font: 400 9.54px/1.3 var(--sans); text-overflow: ellipsis; white-space: nowrap; }
 
 
-/* Hide the native cursor on every target; the glowing tracker is the only visible cursor. */
-:root[data-custom-cursor="active"],
-:root[data-custom-cursor="active"] *,
-:root[data-custom-cursor="active"] *:hover,
-:root[data-custom-cursor="active"] *:active,
-:root[data-custom-cursor="active"] *:focus,
-:root[data-custom-cursor="active"] *:focus-visible,
-:root[data-custom-cursor="active"] *:focus-within,
-:root[data-custom-cursor="active"] *::before,
-:root[data-custom-cursor="active"] *::after {
-  cursor: none !important;
-}
-#custom-cursor,
-#custom-cursor.is-visible {
-  pointer-events: none !important;
-}
-#custom-cursor.is-visible { opacity: 1 !important; }
-
-
 /* Admin stock actions and Add Item modal. */
 .admin-items-actions { display: flex; align-items: center; gap: 10px; }
 .admin-items-actions button { width: auto; min-width: 132px; margin: 0; }
@@ -2134,29 +2037,6 @@ html[data-sidebar="hidden"] .admin-equipment-grid {
 }
 
 
-/* Keep the glowing overlay as the only cursor, including navigation hover/click and page-load states. */
-:root:not([data-theme="light"]),
-:root:not([data-theme="light"]) *,
-:root:not([data-theme="light"]) *:hover,
-:root:not([data-theme="light"]) *:active,
-:root:not([data-theme="light"]) *:focus,
-:root:not([data-theme="light"]) *:focus-visible,
-:root:not([data-theme="light"]) *:focus-within,
-:root:not([data-theme="light"]) *::before,
-:root:not([data-theme="light"]) *::after,
-:root[data-theme="light"],
-:root[data-theme="light"] *,
-:root[data-theme="light"] *:hover,
-:root[data-theme="light"] *:active,
-:root[data-theme="light"] *:focus,
-:root[data-theme="light"] *:focus-visible,
-:root[data-theme="light"] *:focus-within,
-:root[data-theme="light"] *::before,
-:root[data-theme="light"] *::after {
-  cursor: none !important;
-}
-
-
 /* Admin profile password-change action and modal. */
 .account-popover > .account-menu-action {
   width: 100%;
@@ -2216,17 +2096,7 @@ html[data-sidebar="hidden"] .admin-equipment-grid {
 }
 
 
-/* Keep the app's glowing cursor in the dialog top layer above the password form. */
-.password-change-dialog { overflow: visible; isolation: isolate; }
 .password-dialog-content { max-height: min(88vh, 760px); overflow: auto; }
-.password-change-dialog > #custom-cursor,
-.rejection-reason-dialog > #custom-cursor {
-  position: fixed !important;
-  z-index: 2147483647 !important;
-  pointer-events: none !important;
-}
-.password-change-dialog > #custom-cursor.is-visible,
-.rejection-reason-dialog > #custom-cursor.is-visible { opacity: 1 !important; }
 
 .chat-composer-entry { display: flex; align-items: center; gap: 9px; }
 .chat-attach-toggle { display: grid; width: 42px; min-width: 42px; min-height: 42px; place-items: center; padding: 0; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 50%; font-size: 26.5px; line-height: 1; }
@@ -3066,16 +2936,6 @@ body.auth-body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
   html.sidebar-resizing, html.sidebar-resizing * { user-select: none !important; }
 }
 
-/* The glowing cursor remains the sole cursor while active, including controls and resize handles. */
-:root[data-custom-cursor="active"],
-:root[data-custom-cursor="active"] *,
-:root[data-custom-cursor="active"] *::before,
-:root[data-custom-cursor="active"] *::after {
-  cursor: none !important;
-}
-#custom-cursor { pointer-events: none !important; }
-#custom-cursor.is-visible { opacity: 1 !important; }
-
 /* Animate the sidebar rail when minimizing/restoring; preserve the current saved width. */
 @media (min-width: 701px) {
   .app.sidebar-portal > .sidebar {
@@ -3096,14 +2956,7 @@ body.auth-body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
 }
 
 
-/* Keep the fixed glowing cursor above the Add Item top-layer dialog without clipping it. */
 .admin-add-dialog { overflow: visible !important; }
-.admin-add-dialog > #custom-cursor {
-  position: fixed !important;
-  z-index: 2147483647 !important;
-  pointer-events: none !important;
-}
-.admin-add-dialog > #custom-cursor.is-visible { opacity: 1 !important; }
 
 /* Light-mode control-panel filter action: white label with a glow that intensifies on hover. */
 :root[data-theme="light"] .sidebar-filter-form > button {
@@ -3956,22 +3809,6 @@ html[data-sidebar="hidden"] .sidebar-bottom .account-trigger .avatar {
   border-radius: 12px !important;
 }
 
-/* Sidebar navigation always uses the existing fixed custom-cursor overlay. */
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a:hover,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a:active,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a:focus,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a:focus-visible,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a.active,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a *,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a *:hover,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a *:active,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a *:focus,
-:root[data-custom-cursor="active"] .app.sidebar-portal .sidebar nav a *:focus-visible {
-  cursor: none !important;
-}
-:root[data-nav-leaving] #custom-cursor { opacity: 1 !important; }
-
 /* Keep equipment and filter dropdown borders rounded against the square base form styles. */
 .admin-equipment-card .admin-item-fields select { border-radius: 10px !important; }
 .sidebar-filter-form .filter-select button.department-select-trigger,
@@ -4056,304 +3893,75 @@ html[data-sidebar="hidden"] .sidebar-bottom .account-trigger .avatar {
   background: #1f66d2;
 }
 
-/* Shared loading skeletons: shown only while image/API work is actually pending. */
-.chat-skeleton-line,
-.is-image-loading::before,
-.field-note.is-availability-loading::before {
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%);
-  background-size: 220% 100%;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
+/* Monochrome contrast, native cursor, and form selection behavior. */
+.app.sidebar-portal > .sidebar {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
 }
-@keyframes cspc-skeleton-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -120% 0; }
-}
-.equipment-card-image[data-image-skeleton],
-.chat-item-attachment-image-frame[data-image-skeleton],
-.chat-item-preview-image-frame[data-image-skeleton] { position: relative; overflow: hidden; }
-.is-image-loading::before {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-radius: inherit;
-  content: '';
-}
-.is-image-loading > img { opacity: 0; }
-.equipment-card-image > img { position: relative; z-index: 3; transition: opacity .12s ease; }
-.avatar[data-image-skeleton]::before { border-radius: inherit; }
-.chat-item-attachment-image-frame { display: block; width: 48px; height: 48px; flex: 0 0 48px; background: var(--surface-2); }
+.chat-item-attachment-image-frame { display: block; width: 48px; height: 48px; flex: 0 0 48px; background: transparent; }
 .chat-item-attachment-image-frame .chat-item-attachment-image { display: block; width: 100%; height: 100%; border: 1px solid var(--line); object-fit: cover; }
-.chat-item-preview-image-frame { display: block; width: 38px; height: 38px; flex: 0 0 38px; background: var(--surface-2); }
+.chat-item-preview-image-frame { display: block; width: 38px; height: 38px; flex: 0 0 38px; background: transparent; }
 .chat-item-preview-image-frame img { display: block; width: 100%; height: 100%; border: 1px solid var(--line); object-fit: cover; }
-.chat-conversation-skeleton { display: flex; min-height: 94px; flex-direction: column; gap: 7px; padding: 14px 16px; border-bottom: 1px solid var(--line); border-left: 2px solid transparent; }
-.chat-skeleton-line { display: block; height: 9px; border-radius: 5px; }
-.chat-conversation-skeleton .name { width: 55%; height: 12px; }
-.chat-conversation-skeleton .email { width: 72%; height: 9px; }
-.chat-conversation-skeleton .detail { width: 48%; height: 8px; }
-.chat-conversation-skeleton .preview { width: 82%; height: 8px; }
-.chat-message-skeleton-group { display: flex; flex-direction: column; gap: 12px; width: 100%; }
-.chat-message-skeleton { display: flex; width: min(72%, 620px); flex-direction: column; align-self: flex-start; gap: 8px; padding: 12px 13px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px 12px 12px 3px; }
-.chat-message-skeleton.is-own { align-self: flex-end; border-radius: 12px 12px 3px 12px; }
-.chat-message-skeleton .meta { width: 38%; height: 8px; margin-bottom: 2px; }
-.chat-message-skeleton .body { height: 9px; }
-.chat-message-skeleton .long { width: 96%; }
-.chat-message-skeleton .medium { width: 74%; }
-.chat-message-skeleton .short { width: 47%; }
-.field-note.is-availability-loading { position: relative; min-height: 1.55em; color: transparent !important; }
-.field-note.is-availability-loading::before { position: absolute; top: .15em; left: 0; width: min(220px, 72%); height: 1.15em; border-radius: 5px; content: ''; }
-@media (max-width: 700px) {
-  .chat-message-skeleton { width: 88%; }
-  .chat-conversation-skeleton { min-height: 88px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-skeleton-line,
-  .is-image-loading::before,
-  .field-note.is-availability-loading::before { animation: none; }
-  .equipment-card-image > img { transition: none; }
-}
+.equipment-card-image > img { position: relative; z-index: 1; }
+form ::selection,
+form ::-moz-selection { color: inherit; background: transparent; }
+form :is(label, legend, button, .field-note, .form-help, .sr-only) { -webkit-user-select: none; user-select: none; }
+form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
-/* Full-page skeleton snapshot displayed only while an in-site document request is in flight. */
-.page-loading-skeleton-layer {
-  position: fixed;
-  z-index: 200000;
-  inset: 0;
-  overflow: auto;
-  background: var(--bg);
-  pointer-events: auto;
-}
-.page-loading-skeleton-copy { min-height: 100vh; color: transparent !important; pointer-events: none !important; }
-.page-loading-skeleton-copy * { color: transparent !important; caret-color: transparent !important; text-shadow: none !important; }
-.page-loading-skeleton-copy :is(.sidebar, .topbar, .floating-portal-controls, .admin-equipment-card, .equipment-card, .stat, .chat-panel, .card, table, .notification-card, .request-card) {
-  background-color: var(--surface) !important;
-}
-.page-loading-skeleton-copy :is(.sidebar nav a, .admin-equipment-card, .equipment-card, .stat, .chat-panel, .notification-card, .request-card, table) {
-  border-color: var(--line) !important;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-text {
-  position: relative;
-  display: inline-block;
-  max-width: 100%;
-  vertical-align: baseline;
-  border-radius: 5px;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-text::after {
-  position: absolute;
-  inset: 15% 0 20%;
-  border-radius: inherit;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%);
-  background-size: 220% 100%;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-  content: '';
-}
-.page-loading-skeleton-copy .page-loading-skeleton-control {
-  color: transparent !important;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%) !important;
-  background-size: 220% 100% !important;
-  border-color: var(--line) !important;
-  box-shadow: none !important;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-}
-.page-loading-skeleton-copy :is(input, textarea)::placeholder { color: transparent !important; opacity: 0 !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-control::before,
-.page-loading-skeleton-copy .page-loading-skeleton-control::after { content: none !important; display: none !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-image,
-.page-loading-skeleton-copy .page-loading-skeleton-chart {
-  color: transparent !important;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%) !important;
-  background-size: 220% 100% !important;
-  border-color: var(--line) !important;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-image { object-fit: cover; }
-.page-loading-skeleton-copy .page-loading-skeleton-icon {
-  color: transparent !important;
-  fill: var(--surface-2) !important;
-  stroke: var(--surface-2) !important;
-  opacity: .85;
-  border-radius: 50%;
-  overflow: hidden;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%);
-  background-size: 220% 100%;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-}
-.page-loading-skeleton-copy .logo {
-  clip-path: none !important;
-  border-radius: 50% !important;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%) !important;
-  background-size: 220% 100% !important;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-control:is(input[type="checkbox"], input[type="radio"]) {
-  appearance: none;
-  border: 1px solid var(--line-strong) !important;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-control:is(input[type="checkbox"]) { border-radius: 3px !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-control:is(input[type="radio"]) { border-radius: 50% !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-control::-webkit-file-upload-button,
-.page-loading-skeleton-copy .page-loading-skeleton-control::file-selector-button {
-  color: transparent !important;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%) !important;
-  background-size: 220% 100% !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 6px !important;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-}
-.page-loading-skeleton-copy :is(th, td) { background-color: var(--surface-2) !important; }
-.page-loading-skeleton-copy :is(.sidebar nav a, .pagination, [aria-label*="pagination" i]) { color: transparent !important; }
-html[data-page-skeleton-loading="true"] { overflow: hidden; }
-@media (prefers-reduced-motion: reduce) {
-  .page-loading-skeleton-copy .page-loading-skeleton-text::after,
-  .page-loading-skeleton-copy .page-loading-skeleton-control,
-  .page-loading-skeleton-copy .page-loading-skeleton-image,
-  .page-loading-skeleton-copy .page-loading-skeleton-chart,
-  .page-loading-skeleton-copy .page-loading-skeleton-icon,
-  .page-loading-skeleton-copy .logo,
-  .page-loading-skeleton-copy .page-loading-skeleton-control::file-selector-button { animation: none; }
-}
 
-/* Component-aware refinements: use the site's own structures, measured text lines, and real control geometry. */
-.page-loading-skeleton-copy .page-loading-skeleton-text-group {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  vertical-align: middle;
+/* Borrower workspace: match the established department-admin rounded treatment. */
+.borrower-portal :is(
+  .sidebar,
+  .sidebar-controls,
+  .account-popover,
+  [class*="card"],
+  [class*="panel"],
+  [class*="dialog"],
+  [class*="modal"],
+  [class*="toolbar"],
+  .notification-card,
+  .stats,
+  table
+) {
+  border-radius: 12px !important;
 }
-.page-loading-skeleton-copy .page-loading-skeleton-text-group > .page-loading-skeleton-text { display: block; }
-.page-loading-skeleton-copy .page-loading-skeleton-account-trigger {
-  color: transparent !important;
-  background: var(--surface) !important;
-  border-color: var(--line) !important;
-  box-shadow: none !important;
-  animation: none !important;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-avatar {
-  color: transparent !important;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%) !important;
-  background-size: 220% 100% !important;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-}
-.page-loading-skeleton-copy .page-loading-skeleton-avatar .avatar-initial { visibility: hidden !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-icon { fill: transparent !important; stroke: transparent !important; border-radius: 5px; }
-.page-loading-skeleton-copy .page-loading-skeleton-small-icon { border-radius: 4px; }
-.page-loading-skeleton-copy .page-loading-skeleton-stat-icon { border-radius: 8px; }
-.page-loading-skeleton-copy .page-loading-skeleton-logo {
-  clip-path: none !important;
+.borrower-portal :is(
+  button,
+  .btn,
+  summary,
+  [role="button"],
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea
+),
+.borrower-portal :is(button, .btn, summary, [role="button"]):is(:hover, :focus-visible, :active) {
   border-radius: 8px !important;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%) !important;
-  background-size: 220% 100% !important;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
 }
-.page-loading-skeleton-copy .page-loading-skeleton-equipment-image { z-index: 0 !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-equipment-body { position: relative; z-index: 2 !important; }
-.page-loading-skeleton-copy .page-loading-skeleton-equipment-card::after { display: none !important; }
-.chat-conversation-skeleton { min-height: 0; gap: 5px; padding: 14px 16px; }
-.chat-conversation-skeleton .name { height: 15px; }
-.chat-conversation-skeleton .email,
-.chat-conversation-skeleton .preview { height: 12px; }
-.chat-conversation-skeleton .detail { height: 13.35px; }
-.chat-message-skeleton { width: min(82%, 620px); gap: 0; padding: 10px 13px; }
-.chat-message-skeleton .meta { height: 12px; margin-bottom: 5px; }
-.chat-message-skeleton .body { position: relative; height: 21.36px; background: transparent; }
-.chat-message-skeleton .body::after {
-  position: absolute;
-  inset: 6px 0;
-  border-radius: 5px;
-  background: linear-gradient(100deg, var(--surface-2) 20%, var(--surface-3) 45%, var(--surface-2) 70%);
-  background-size: 220% 100%;
-  animation: cspc-skeleton-shimmer 1.45s ease-in-out infinite;
-  content: '';
+.borrower-portal .sidebar nav a,
+.borrower-portal .sidebar-toggle,
+.borrower-portal .theme-toggle,
+.borrower-portal .account-trigger {
+  border-radius: 8px !important;
 }
-@media (max-width: 700px) {
-  .chat-message-skeleton { width: 88%; }
+.borrower-portal .equipment-card,
+.borrower-portal .notification-card,
+.borrower-portal .chat-conversation {
+  overflow: hidden;
 }
-@media (prefers-reduced-motion: reduce) {
-  .page-loading-skeleton-copy .page-loading-skeleton-avatar,
-  .page-loading-skeleton-copy .page-loading-skeleton-logo,
-  .page-loading-skeleton-copy .page-loading-skeleton-text-group > .page-loading-skeleton-text::after,
-  .chat-message-skeleton .body::after { animation: none; }
+.borrower-portal .request-table-wrap {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
-
-/* Do not flash shimmer on fast connections; the app enables this state from live network hints. */
-.is-image-loading::before { display: none; }
-.is-image-loading > img { opacity: 1; }
-:root[data-skeleton-enabled="true"] .is-image-loading::before { display: block; }
-:root[data-skeleton-enabled="true"] .is-image-loading > img { opacity: 0; }
-:root:not([data-skeleton-enabled="true"]) .field-note.is-availability-loading { color: var(--muted) !important; }
-:root:not([data-skeleton-enabled="true"]) .field-note.is-availability-loading::before { display: none !important; }
-:root[data-skeleton-enabled="true"] .field-note.is-availability-loading { color: transparent !important; }
-:root[data-skeleton-enabled="true"] .field-note.is-availability-loading::before { display: block; }
-
-
-/* Chat inbox: improve borrower text hierarchy and legibility without changing card geometry. */
-.chat-conversation,
-.chat-conversation * {
-  text-shadow: none !important;
+.borrower-portal table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
 }
-.chat-conversation {
-  gap: 5px;
-  line-height: 1.4;
+.borrower-portal .chat-conversation {
+  border-radius: 8px !important;
 }
-.chat-conversation-top {
-  align-items: center;
-  gap: 9px;
-}
-.chat-conversation-top strong {
-  color: var(--ink);
-  font-size: 13.78px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -.01em;
-}
-.chat-conversation-email {
-  color: var(--muted);
-  font-size: 11.66px;
-  line-height: 1.35;
-  letter-spacing: .005em;
-}
-.chat-conversation-department {
-  color: var(--muted);
-  font-size: 10.6px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-.chat-conversation-preview {
-  color: color-mix(in srgb, var(--muted) 82%, var(--ink));
-  font-size: 11.66px;
-  line-height: 1.4;
-}
-.chat-unread-badge {
-  min-width: 20px;
-  height: 20px;
-  font-size: 10.6px;
-  font-weight: 600;
-}
-
-
-/* Request Queue search mirrors the Manage Equipment search and stays above the count. */
-.request-queue-heading-meta {
-  display: flex;
-  min-width: 240px;
-  align-items: flex-end;
-  flex-direction: column;
-  gap: 7px;
-}
-.request-queue-heading-meta .catalog-count { align-self: flex-end; }
-.request-queue-search {
-  width: 240px;
-  height: 42px;
-  flex: 0 0 42px;
-}
-.request-queue-search input { height: 42px !important; }
-@media (max-width: 700px) {
-  .request-queue-heading-meta {
-    width: 100%;
-    min-width: 0;
-    align-items: flex-end;
-  }
-  .request-queue-search {
-    width: min(100%, 320px);
-    max-width: 100%;
-    flex: 0 0 42px;
-  }
+.borrower-portal .chat-message {
+  border-radius: 12px;
 }

@@ -67,17 +67,6 @@
     empty.textContent = message;
     messagePane.replaceChildren(empty);
   }
-  const messageSkeletonMarkup = '<div class="chat-message-skeleton-group" data-chat-skeleton aria-hidden="true"><div class="chat-message-skeleton"><span class="chat-skeleton-line meta"></span><span class="chat-skeleton-line body long"></span><span class="chat-skeleton-line body medium"></span></div><div class="chat-message-skeleton is-own"><span class="chat-skeleton-line meta"></span><span class="chat-skeleton-line body medium"></span><span class="chat-skeleton-line body short"></span></div><div class="chat-message-skeleton"><span class="chat-skeleton-line meta"></span><span class="chat-skeleton-line body medium"></span><span class="chat-skeleton-line body short"></span></div></div>';
-  const conversationSkeletonMarkup = '<div class="chat-conversation-skeleton" data-chat-skeleton aria-hidden="true"><span class="chat-skeleton-line name"></span><span class="chat-skeleton-line email"></span><span class="chat-skeleton-line detail"></span><span class="chat-skeleton-line preview"></span></div>'.repeat(4);
-  function showMessageSkeletons() {
-    messagePane.innerHTML = messageSkeletonMarkup;
-    messagePane.setAttribute('aria-busy', 'true');
-  }
-  function showConversationSkeletons() {
-    if (!list) return;
-    list.innerHTML = conversationSkeletonMarkup;
-    list.setAttribute('aria-busy', 'true');
-  }
   function showLoadError(container, message) {
     if (!container) return;
     const error = document.createElement('p');
@@ -121,21 +110,15 @@
         attachment.className = 'chat-item-attachment';
         if (equipment.image_url) {
           const imageFrame = document.createElement('span');
-          imageFrame.className = 'chat-item-attachment-image-frame is-image-loading';
-          imageFrame.dataset.imageSkeleton = '';
+          imageFrame.className = 'chat-item-attachment-image-frame';
           const image = document.createElement('img');
           image.className = 'chat-item-attachment-image';
           image.src = equipment.image_url;
           image.alt = equipment.name;
           image.loading = 'lazy';
-          image.dataset.skeletonImage = '';
-          image.addEventListener('error', () => {
-            imageFrame.classList.remove('is-image-loading');
-            image.remove();
-          }, { once: true });
+          image.addEventListener('error', () => image.remove(), { once: true });
           imageFrame.append(image);
           attachment.append(imageFrame);
-          window.CSPCSkeletons?.watchImage(image);
         }
         const details = document.createElement('div');
         details.className = 'chat-item-attachment-details';
@@ -166,16 +149,13 @@
       preview.className = 'chat-item-preview-entry';
       if (selectedItem.image_url) {
         const imageFrame = document.createElement('span');
-        imageFrame.className = 'chat-item-preview-image-frame is-image-loading';
-        imageFrame.dataset.imageSkeleton = '';
+        imageFrame.className = 'chat-item-preview-image-frame';
         const image = document.createElement('img');
         image.src = selectedItem.image_url;
         image.alt = selectedItem.name;
         image.loading = 'lazy';
-        image.dataset.skeletonImage = '';
         imageFrame.append(image);
         preview.append(imageFrame);
-        window.CSPCSkeletons?.watchImage(image);
       }
       const name = document.createElement('span');
       name.textContent = `${selectedItem.name} · ${selectedItem.department}`;
@@ -359,7 +339,6 @@
   }
 
   async function loadBorrowerMessages(reset = false) {
-    if (!messagesLoaded) showMessageSkeletons();
     const data = await requestJson('/api/chat/messages');
     renderMessages(data.messages, reset || !messagesLoaded);
     messagesLoaded = true;
@@ -368,7 +347,6 @@
 
   async function loadAdminMessages(reset = false) {
     if (activeBorrowerId === null) return;
-    if (!messagesLoaded && !messagePane.querySelector('[data-chat-skeleton]')) showMessageSkeletons();
     const data = await requestJson(`/api/admin/chat/conversations/${activeBorrowerId}/messages`);
     const conversation = currentConversations.find(item => Number(item.borrower_id) === activeBorrowerId);
     if (conversation) {
@@ -399,7 +377,8 @@
         ? `${selected.department || 'College of Computer Studies'} · ${selected.email}`
         : 'Private conversation';
       messagesLoaded = false;
-      showMessageSkeletons();
+      messagePane.replaceChildren();
+      messagePane.setAttribute('aria-busy', 'true');
       lastMessageId = 0;
     }
     try {
@@ -412,7 +391,7 @@
   }
 
   async function loadAdminInbox() {
-    if (!conversationsLoaded) showConversationSkeletons();
+    if (list) list.setAttribute('aria-busy', 'true');
     const data = await requestJson('/api/admin/chat/conversations');
     renderConversations(data.conversations || []);
     const available = currentConversations.some(item => Number(item.borrower_id) === activeBorrowerId);
