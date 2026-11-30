@@ -16,6 +16,7 @@ const MAX_EMAILS_PER_IP = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_LOGIN_FAILURES_PER_EMAIL = 5;
 const MAX_LOGIN_FAILURES_PER_IP = 30;
+const GOOGLE_ONBOARDING_LIFETIME_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_LIFETIME_MS = 20 * 60 * 1000;
 const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
 const PASSWORD_RESET_RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -149,8 +150,34 @@ function verificationPendingForm(email, message = '') {
     <p>If an email was sent, open the verification link delivered to <strong>${esc(email)}</strong>. Opening it verifies your account and takes you to Sign in. The link expires in 10 minutes.</p>
     ${message ? `<p class="flash error">${esc(message)}</p>` : ''}
     <form method="post" action="/register/resend"><button class="link">Send a new link</button></form>
-    <p class="field-note">For a local demo without working Gmail, check the server console for the verification link.</p>
+    ${process.env.NODE_ENV === 'production' ? '' : '<p class="field-note">For local testing, check the server console for the verification link.</p>'}
   </section>`;
+}
+
+function emailDeliveryFailureMessage(label = 'verification') {
+  if (process.env.NODE_ENV === 'production') return 'We could not send the email right now. Please try again later or contact the system administrator.';
+  return `Email delivery is not configured or failed. For local testing, use the ${label} link printed in the server console.`;
+}
+
+function googleOnboardingForm(identity, error = '', department = '') {
+  const departments = getDepartments();
+  const escapedDepartments = esc(JSON.stringify(departments));
+  return `<div class="auth-shell register-mode" data-auth-mode="register" data-departments='${escapedDepartments}'>
+    <section class="auth-form-panel"><div class="auth-form-area">
+      <div class="auth-welcome">${authWelcomeLogo}</div><div class="auth-form-main">
+        <div class="auth-kicker">CSPC GOOGLE ACCOUNT</div><h1>Finish your account</h1>
+        <p class="auth-form-copy">Google verified your CSPC Workspace email. Choose your college or campus to create your borrower account.</p>
+        ${error ? `<p class="flash error">${esc(error)}</p>` : ''}
+        <p>Signed in as <strong>${esc(identity.email)}</strong></p>
+        <form method="post" action="/auth/google/complete" class="auth-card">
+          <label>College / campus${departmentSelect(departments, department)}</label>
+          <button type="submit">Create account and continue</button>
+        </form>
+        <p class="auth-switch"><a href="/login">Cancel and return to sign in</a></p>
+      </div>
+    </div></section>
+    <section class="auth-art-panel" aria-label="Monochrome CSPC campus halftone artwork"><canvas class="auth-art-canvas" data-dot-canvas aria-label="CSPC campus image rendered as halftone dots"></canvas></section>
+  </div>`;
 }
 
 function verificationConfirmForm(token, message = '') {
@@ -227,6 +254,65 @@ router.get('/auth/google', (req, res) => {
   res.redirect(googleAuth.authorizationUrl(req, state));
 });
 
+router.get('/auth/google/complete', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const identity = req.session.googlePendingIdentity;
+  if (!identity || !identity.email || Date.now() - Number(identity.createdAt || 0) > GOOGLE_ONBOARDING_LIFETIME_MS) {
+    delete req.session.googlePendingIdentity;
+    req.session.flash = { type: 'error', msg: 'Your Google sign-in session expired. Please try again.' };
+    return res.redirect('/login');
+  }
+  res.send(req.app.locals.page(req, 'Finish your CSPC account', googleOnboardingForm(identity)));
+});
+
+router.post('/auth/google/complete', (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const identity = req.session.googlePendingIdentity;
+    if (!identity || !identity.email || Date.now() - Number(identity.createdAt || 0) > GOOGLE_ONBOARDING_LIFETIME_MS) {
+      delete req.session.googlePendingIdentity;
+      req.session.flash = { type: 'error', msg: 'Your Google sign-in session expired. Please try again.' };
+      return res.redirect('/login');
+    }
+    const department = typeof req.body.department === 'string' ? req.body.department.trim() : '';
+    if (!getDepartments().includes(department)) {
+      return res.status(400).send(req.app.locals.page(req, 'Finish your CSPC account', googleOnboardingForm(identity, 'Choose your college or campus.', department)));
+    }
+
+    const user = db.transaction(() => {
+      const byGoogle = db.prepare('SELECT id,name,email,password_hash,role,department,admin_scope,must_change_password,email_verified,google_sub,avatar_url FROM users WHERE google_sub = ?').get(identity.googleSub);
+      const byEmail = db.prepare('SELECT id,name,email,password_hash,role,department,admin_scope,must_change_password,email_verified,google_sub,avatar_url FROM users WHERE email = ?').get(identity.email);
+      if (byGoogle && byEmail && byGoogle.id !== byEmail.id) throw new Error('This Google account is linked to another account. Contact the system administrator.');
+      const existing = byGoogle || byEmail;
+      if (existing) {
+        if (existing.google_sub && existing.google_sub !== identity.googleSub) throw new Error('This CSPC email is linked to a different Google account. Contact the system administrator.');
+        db.prepare('UPDATE users SET email_verified=1,google_sub=?,avatar_url=? WHERE id=?').run(identity.googleSub, identity.avatarUrl || '', existing.id);
+        db.prepare('DELETE FROM pending_registrations WHERE email=?').run(identity.email);
+        return { ...existing, email_verified: 1, google_sub: identity.googleSub, avatar_url: identity.avatarUrl || '', name: existing.name || identity.name };
+      }
+
+      const passwordHash = bcrypt.hashSync(crypto.randomBytes(48).toString('base64url'), 12);
+      const result = db.prepare(`INSERT INTO users (name,email,password_hash,role,department,admin_scope,email_verified,must_change_password,google_sub,avatar_url)
+        VALUES (?,?,?,'borrower',?,'system',1,0,?,?)`).run(identity.name || identity.email.split('@')[0], identity.email, passwordHash, department, identity.googleSub, identity.avatarUrl || '');
+      db.prepare('DELETE FROM pending_registrations WHERE email=?').run(identity.email);
+      return {
+        id: Number(result.lastInsertRowid), name: identity.name || identity.email.split('@')[0], email: identity.email,
+        password_hash: passwordHash, role: 'borrower', department, admin_scope: 'system', must_change_password: 0,
+        email_verified: 1, google_sub: identity.googleSub, avatar_url: identity.avatarUrl || '',
+      };
+    })();
+
+    delete req.session.googlePendingIdentity;
+    startSession(req, res, user, next);
+  } catch (error) {
+    const identity = req.session.googlePendingIdentity;
+    if (identity && /linked to (another|a different) account/i.test(error.message)) {
+      return res.status(409).send(req.app.locals.page(req, 'Google sign-in failed', googleOnboardingForm(identity, error.message)));
+    }
+    next(error);
+  }
+});
+
 router.get('/auth/google/callback', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
@@ -244,12 +330,17 @@ router.get('/auth/google/callback', async (req, res, next) => {
     const byGoogle = db.prepare('SELECT id,name,email,password_hash,role,department,admin_scope,must_change_password,email_verified,google_sub,avatar_url FROM users WHERE google_sub = ?').get(identity.googleSub);
     const byEmail = db.prepare('SELECT id,name,email,password_hash,role,department,admin_scope,must_change_password,email_verified,google_sub,avatar_url FROM users WHERE email = ?').get(identity.email);
     const user = byGoogle || byEmail;
-    if (!user) return res.status(403).send(req.app.locals.page(req, 'Google account not registered', form('login', 'Create an account first, then use Google sign-in with the same CSPC email.')));
+    if (!user) {
+      req.session.googlePendingIdentity = { ...identity, createdAt: Date.now() };
+      return req.session.save(error => error ? next(error) : res.redirect('/auth/google/complete'));
+    }
     if (byGoogle && byEmail && byGoogle.id !== byEmail.id) return res.status(409).send(req.app.locals.page(req, 'Google sign-in failed', form('login', 'This Google account is linked to a different user. Contact the system administrator.')));
-    if (user.role === 'borrower' && !user.email_verified) return res.status(403).send(req.app.locals.page(req, 'Email not verified', form('login', 'Verify your CSPC email before using Google sign-in.')));
     if (user.google_sub && user.google_sub !== identity.googleSub) return res.status(409).send(req.app.locals.page(req, 'Google sign-in failed', form('login', 'This account is linked to a different Google identity. Contact the system administrator.')));
-    db.prepare('UPDATE users SET google_sub = ?, avatar_url = ? WHERE id = ?').run(identity.googleSub, identity.avatarUrl, user.id);
-    const linkedUser = { ...user, google_sub: identity.googleSub, avatar_url: identity.avatarUrl, name: user.name || identity.name };
+    db.transaction(() => {
+      db.prepare('UPDATE users SET email_verified=1,google_sub=?,avatar_url=? WHERE id=?').run(identity.googleSub, identity.avatarUrl, user.id);
+      db.prepare('DELETE FROM pending_registrations WHERE email=?').run(identity.email);
+    })();
+    const linkedUser = { ...user, email_verified: 1, google_sub: identity.googleSub, avatar_url: identity.avatarUrl, name: user.name || identity.name };
     startSession(req, res, linkedUser, next);
   } catch (error) {
     console.error(`Google sign-in failed: ${error.message}`);
@@ -276,7 +367,7 @@ router.post('/login', async (req, res, next) => {
     const issued = await issueVerificationLink(req, email, { name: user.name, password_hash: user.password_hash, department: user.department });
     if (issued.error) return fail(issued.error, 429);
     db.prepare('DELETE FROM login_attempts WHERE email = ?').run(email);
-    const message = issued.fallback ? 'Email delivery is not configured or failed. For a local demo, use the verification link printed in the server console.' : '';
+    const message = issued.fallback ? emailDeliveryFailureMessage() : '';
     return res.send(req.app.locals.page(req, 'Check your email', verificationPendingForm(email, message)));
   }
   db.prepare('DELETE FROM login_attempts WHERE email = ?').run(email);
@@ -393,7 +484,7 @@ router.post('/register', async (req, res, next) => {
     }
     const issued = await issueVerificationLink(req, email, { name, password_hash: bcrypt.hashSync(password, 12), department });
     if (issued.error) return fail(issued.error);
-    const message = issued.fallback ? 'Email delivery is not configured or failed. For a local demo, use the verification link printed in the server console.' : '';
+    const message = issued.fallback ? emailDeliveryFailureMessage() : '';
     return res.send(req.app.locals.page(req, 'Check your email', verificationPendingForm(email, message)));
   } catch (error) { next(error); }
 });
@@ -419,7 +510,7 @@ router.post('/register/resend', async (req, res, next) => {
     if (!pending) return res.redirect('/register');
     const issued = await issueVerificationLink(req, email, pending);
     if (issued.error) return res.status(429).send(req.app.locals.page(req, 'Check your email', verificationPendingForm(email, issued.error)));
-    const message = issued.fallback ? 'Email delivery is not configured or failed. Use the new link printed in the server console.' : 'A new verification link was sent. The previous link is now invalid.';
+    const message = issued.fallback ? emailDeliveryFailureMessage('new verification') : 'A new verification link was sent. The previous link is now invalid.';
     return res.send(req.app.locals.page(req, 'Check your email', verificationPendingForm(email, message)));
   } catch (error) { next(error); }
 });
