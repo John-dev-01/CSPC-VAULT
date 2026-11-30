@@ -19,9 +19,19 @@ if (process.env.NODE_ENV === 'production') {
     throw new Error('APP_BASE_URL must be a public HTTPS origin in production.');
   }
 }
+const canonicalBase = process.env.NODE_ENV === 'production' ? new URL(process.env.APP_BASE_URL) : null;
 app.locals.page = page;
 app.disable('x-powered-by');
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+app.use((req, res, next) => {
+  if (!canonicalBase) return next();
+  const forwardedHost = String(req.get('x-forwarded-host') || '').split(',')[0].trim();
+  const requestHost = String(forwardedHost || req.get('host') || '').trim().toLowerCase().replace(/:\d+$/, '');
+  if (requestHost === `www.${canonicalBase.hostname.toLowerCase()}`) {
+    return res.redirect(308, `${canonicalBase.origin}${req.originalUrl}`);
+  }
+  next();
+});
 app.use(express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 200 }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
