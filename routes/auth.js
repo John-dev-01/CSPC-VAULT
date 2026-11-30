@@ -246,12 +246,15 @@ function startSession(req, res, user, next) {
   });
 }
 
-router.get('/auth/google', (req, res) => {
+router.get('/auth/google', (req, res, next) => {
   if (!googleAuth.isConfigured()) return res.status(503).send(req.app.locals.page(req, 'Google sign-in unavailable', form('login', 'Google sign-in is not configured yet. Use email and password for now.')));
   const state = googleAuth.createState();
   req.session.googleOAuthState = state;
   req.session.googleOAuthStateCreatedAt = Date.now();
-  res.redirect(googleAuth.authorizationUrl(req, state));
+  req.session.save(error => {
+    if (error) return next(error);
+    res.redirect(googleAuth.authorizationUrl(req, state));
+  });
 });
 
 router.get('/auth/google/complete', (req, res) => {
