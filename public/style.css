@@ -1710,6 +1710,7 @@ html[data-sidebar="hidden"] .admin-equipment-grid {
   color: var(--ink);
   background: var(--bg);
   border: 1px solid var(--line);
+  border-radius: 8px;
   font: 13.78px/1.4 var(--mono);
   font-weight: 400;
   letter-spacing: 0;
@@ -4580,4 +4581,114 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
   .logout-confirmation-dialog,
   .logout-confirmation-dialog::backdrop,
   .logout-dialog-actions button { transition: none; }
+}
+
+/* Keep the sign-in form on its intended white canvas when the guest theme is dark.
+   The shared dark-surface rule otherwise makes this light-text form area black-on-black. */
+:root:not([data-theme="light"]) .auth-body.login-landing .auth-form-area {
+  color: #111111;
+  background: transparent;
+  border-color: rgba(0, 0, 0, .22);
+  box-shadow: none;
+}
+
+
+/* Keep sign-in controls light too; the global dark-input rule has equal specificity
+   to the earlier auth rule and otherwise repaints these fields black. */
+:root:not([data-theme="light"]) body.auth-body.login-landing {
+  color-scheme: light;
+}
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input:hover,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input:focus,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input:focus-visible {
+  color: #111111;
+  background: transparent;
+  border-color: rgba(17, 17, 17, .32);
+  box-shadow: none;
+  caret-color: #111111;
+}
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input:focus,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input:focus-visible {
+  border-bottom-color: #111111;
+  box-shadow: 0 6px 16px -14px #111111;
+}
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card input::placeholder {
+  color: #666666;
+  opacity: 1;
+}
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card .password-toggle {
+  color: #666666;
+}
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card .password-toggle:hover,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-card .password-toggle:focus-visible {
+  color: #111111;
+}
+
+
+/* The login page has top padding above its panels; keep that canvas light as well. */
+:root:not([data-theme="light"]) body.auth-body.login-landing,
+:root:not([data-theme="light"]) body.auth-body.login-landing .app.guest,
+:root:not([data-theme="light"]) body.auth-body.login-landing .guest .content,
+:root:not([data-theme="light"]) body.auth-body.login-landing .guest main,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-shell,
+:root:not([data-theme="light"]) body.auth-body.login-landing .auth-form-panel {
+  color: #111111;
+  background: #ffffff;
+}
+
+
+/* All guest auth screens share the light CSPC form design; prevent portal dark rules
+   from repainting registration, recovery, or sign-in surfaces and controls. */
+:root:not([data-theme="light"]) body.auth-body {
+  color-scheme: light;
+  color: #111111;
+  background: #ffffff;
+}
+:root:not([data-theme="light"]) body.auth-body .app.guest,
+:root:not([data-theme="light"]) body.auth-body .guest .content,
+:root:not([data-theme="light"]) body.auth-body .guest main,
+:root:not([data-theme="light"]) body.auth-body .auth-shell,
+:root:not([data-theme="light"]) body.auth-body .auth-form-panel,
+:root:not([data-theme="light"]) body.auth-body .auth-art-panel {
+  color: #111111;
+  background: #ffffff;
+}
+:root:not([data-theme="light"]) body.auth-body .auth-form-area {
+  color: #111111;
+  background: transparent;
+  border-color: rgba(0, 0, 0, .22);
+  box-shadow: none;
+}
+:root:not([data-theme="light"]) body.auth-body .auth-card input,
+:root:not([data-theme="light"]) body.auth-body .auth-card input:hover,
+:root:not([data-theme="light"]) body.auth-body .auth-card input:focus,
+:root:not([data-theme="light"]) body.auth-body .auth-card input:focus-visible {
+  color: #111111;
+  background: transparent;
+  border-color: rgba(17, 17, 17, .32);
+  box-shadow: none;
+  caret-color: #111111;
+}
+:root:not([data-theme="light"]) body.auth-body .auth-card input:focus,
+:root:not([data-theme="light"]) body.auth-body .auth-card input:focus-visible {
+  border-bottom-color: #111111;
+  box-shadow: 0 6px 16px -14px #111111;
+}
+:root:not([data-theme="light"]) body.auth-body .auth-card input::placeholder {
+  color: #666666;
+  opacity: 1;
+}
+:root:not([data-theme="light"]) body.auth-body .auth-card .password-toggle {
+  color: #666666;
+}
+:root:not([data-theme="light"]) body.auth-body .auth-card .password-toggle:hover,
+:root:not([data-theme="light"]) body.auth-body .auth-card .password-toggle:focus-visible {
+  color: #111111;
+}
+
+/* Match the trigger and opened menu with clearly visible rounded corners in both themes. */
+body.auth-body .auth-card .department-select button.department-select-trigger,
+body.auth-body .auth-card .department-select .department-select-menu {
+  border-radius: 12px !important;
 }
