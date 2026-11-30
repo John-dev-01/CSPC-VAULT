@@ -22,9 +22,81 @@
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
   let theme = root.dataset.theme === 'light' ? 'light' : 'dark';
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  const logoutDialog = document.querySelector('[data-logout-dialog]');
+  let pendingLogoutForm = null;
+  let pendingLogoutSubmitter = null;
+  let logoutDialogCloseTimer = null;
+  const closeLogoutDialog = (afterClose, restoreFocus = true) => {
+    if (!logoutDialog?.open) { afterClose?.(); return; }
+    if (logoutDialogCloseTimer) window.clearTimeout(logoutDialogCloseTimer);
+    logoutDialog.classList.remove('is-open');
+    logoutDialog.dataset.closing = 'true';
+    logoutDialogCloseTimer = window.setTimeout(() => {
+      logoutDialog.close();
+      logoutDialog.dataset.closing = 'false';
+      logoutDialogCloseTimer = null;
+      afterClose?.();
+      if (restoreFocus) document.querySelector('[data-account-toggle]')?.focus({ preventScroll: true });
+    }, 360);
+  };
+  const openLogoutDialog = (form, submitter) => {
+    if (!logoutDialog) return false;
+    if (logoutDialogCloseTimer) window.clearTimeout(logoutDialogCloseTimer);
+    logoutDialogCloseTimer = null;
+    pendingLogoutForm = form;
+    pendingLogoutSubmitter = submitter instanceof HTMLElement ? submitter : null;
+    logoutDialog.dataset.closing = 'false';
+    if (!logoutDialog.open) logoutDialog.showModal();
+    logoutDialog.classList.remove('is-open');
+    void logoutDialog.offsetWidth;
+    window.requestAnimationFrame(() => {
+      if (!logoutDialog.open) return;
+      logoutDialog.classList.add('is-open');
+      logoutDialog.querySelector('[data-logout-stay]')?.focus({ preventScroll: true });
+    });
+    return true;
+  };
+  const dismissLogoutDialog = () => {
+    if (!logoutDialog || logoutDialog.dataset.closing === 'true') return;
+    closeLogoutDialog(() => {
+      pendingLogoutForm = null;
+      pendingLogoutSubmitter = null;
+    });
+  };
+  if (logoutDialog) {
+    logoutDialog.querySelectorAll('[data-logout-close], [data-logout-stay]').forEach(button => {
+      button.addEventListener('click', dismissLogoutDialog);
+    });
+    logoutDialog.querySelector('[data-logout-confirm]')?.addEventListener('click', () => {
+      if (logoutDialog.dataset.closing === 'true') return;
+      const form = pendingLogoutForm;
+      const submitter = pendingLogoutSubmitter;
+      closeLogoutDialog(() => {
+        pendingLogoutForm = null;
+        pendingLogoutSubmitter = null;
+        if (!form) return;
+        form.dataset.logoutConfirmed = 'true';
+        if (submitter && form.contains(submitter)) form.requestSubmit(submitter);
+        else form.requestSubmit();
+      }, false);
+    });
+    logoutDialog.addEventListener('click', event => {
+      if (event.target === logoutDialog) dismissLogoutDialog();
+    });
+    logoutDialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      dismissLogoutDialog();
+    });
+  }
   document.addEventListener('submit', event => {
     const form = event.target.closest('form[action="/logout"]');
     if (!form || form.dataset.csrfRefreshing === 'true') return;
+    if (form.dataset.logoutConfirmed !== 'true') {
+      event.preventDefault();
+      if (openLogoutDialog(form, event.submitter)) return;
+    } else {
+      delete form.dataset.logoutConfirmed;
+    }
     event.preventDefault();
     form.dataset.csrfRefreshing = 'true';
     fetch('/csrf-token', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })

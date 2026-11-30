@@ -1,22 +1,23 @@
 :root {
   color-scheme: dark;
-  --bg: #111111;
-  --surface: #191919;
-  --surface-2: #222222;
-  --surface-3: #2b2b2b;
+  /* Near-black dark theme with restrained, low-opacity gray outlines. */
+  --bg: #000000;
+  --surface: #050505;
+  --surface-2: #0b0b0b;
+  --surface-3: #111111;
   --ink: #ffffff;
-  --muted: #a4a4a4;
-  --faint: #999999;
-  --line: rgba(255, 255, 255, .25);
-  --line-strong: rgba(255, 255, 255, .65);
-  --accent: #f3f3f3;
-  --accent-ink: #171717;
-  --ok: #bfbfbf;
-  --bad: #adadad;
-  --warn: #cbcbcb;
-  --scrollbar-track: #151515;
-  --scrollbar-thumb: #383838;
-  --scrollbar-thumb-hover: #505050;
+  --muted: #a1a1a1;
+  --faint: #717171;
+  --line: rgba(255, 255, 255, .12);
+  --line-strong: rgba(255, 255, 255, .28);
+  --accent: #5c8cff;
+  --accent-ink: #ffffff;
+  --ok: #5c8cff;
+  --bad: #f08080;
+  --warn: #d5b45c;
+  --scrollbar-track: #000000;
+  --scrollbar-thumb: #292929;
+  --scrollbar-thumb-hover: #414141;
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
@@ -2798,22 +2799,27 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   box-shadow: 0 0 12px rgba(255, 255, 255, .82), 0 0 30px rgba(255, 255, 255, .44) !important;
 }
 
-/* Keep the sign-in landing view within the visible viewport; allow an internal
-   panel fallback on short screens so controls are never clipped. */
-html:has(body.auth-body) { height: 100%; overflow: hidden; }
-body.auth-body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
-.auth-body .app.guest,
-.auth-body .guest .content,
-.auth-body .guest main,
-.auth-body .auth-shell { height: 100%; min-height: 0; overflow: hidden; }
-.auth-body .auth-form-panel,
-.auth-body .auth-art-panel { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+/* The sign-in landing page stays fixed to the viewport with no vertical scroll. */
+html:has(body.login-landing) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body.login-landing { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
+.login-landing .app.guest,
+.login-landing .guest .content,
+.login-landing .guest main,
+.login-landing .auth-shell { height: 100%; min-height: 0; overflow: hidden; }
+.login-landing .auth-form-panel { height: 100%; min-height: 0; overflow-y: hidden; overscroll-behavior-y: none; }
 @media (max-width: 700px) {
-  .auth-body .auth-shell,
-  .auth-body .auth-form-panel,
-  .auth-body .auth-art-panel { height: 100%; min-height: 0; }
-  .auth-body .auth-form-panel,
-  .auth-body .auth-art-panel { -webkit-overflow-scrolling: touch; }
+  .login-landing .auth-shell,
+  .login-landing .auth-form-panel { height: 100%; min-height: 0; }
+}
+@media (max-height: 620px) {
+  .login-landing .login-mode .auth-form-panel { padding-top: 14px; padding-bottom: 14px; }
+  .login-landing .login-mode .auth-welcome { margin-bottom: 12px; }
+  .login-landing .login-mode .auth-kicker { margin-bottom: 18px; }
+  .login-landing .login-mode .auth-form-copy { margin-bottom: 10px; }
+  .login-landing .login-mode .auth-card label { margin-bottom: 8px; }
+  .login-landing .login-mode .auth-card button:not(.password-toggle) { margin-top: 10px; }
+  .login-landing .login-mode .auth-forgot { margin-top: 8px; }
+  .login-landing .login-mode .auth-switch { padding-top: 12px; }
 }
 /* Department-admin inventory search: top-right, above the visible item count. */
 .admin-stock-heading-meta { display: flex; min-width: 190px; align-items: flex-end; flex-direction: column; gap: 7px; }
@@ -3964,4 +3970,614 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 }
 .borrower-portal .chat-message {
   border-radius: 12px;
+}
+
+
+/* Keep focused and browser-autofilled fields on the existing neutral theme surface. */
+:root :is(input, select, textarea):is(:focus, :focus-visible, :active) {
+  background-color: var(--bg) !important;
+  color: var(--ink);
+}
+:root :is(input, select, textarea):is(:autofill, :-webkit-autofill),
+:root :is(input, select, textarea):is(:autofill, :-webkit-autofill):hover,
+:root :is(input, select, textarea):is(:autofill, :-webkit-autofill):focus,
+:root :is(input, select, textarea):is(:autofill, :-webkit-autofill):active {
+  -webkit-text-fill-color: var(--ink) !important;
+  caret-color: var(--ink);
+  background-color: var(--bg) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--bg) inset !important;
+}
+:root select option,
+:root select option:checked {
+  color: var(--ink);
+  background-color: var(--surface);
+}
+
+/* College/campus options use the same smooth Google-blue glow as Google sign-in. */
+.auth-card .department-select-menu button.department-option {
+  transition: color .18s ease, background-color .18s ease, box-shadow .22s ease,
+              text-shadow .18s ease;
+}
+.auth-card .department-select-menu button.department-option:is(:hover, :focus-visible, :active) {
+  color: #ffffff !important;
+  background: #1a73e8 !important;
+  border-color: #1a73e8 !important;
+  box-shadow: 0 0 8px rgba(66, 133, 244, .62),
+              0 0 18px rgba(66, 133, 244, .42),
+              0 0 30px rgba(66, 133, 244, .22) !important;
+  filter: none;
+  text-shadow: 0 0 7px rgba(255, 255, 255, .3);
+  transform: none;
+}
+.auth-card .department-select-menu button.department-option:is(.is-selected, [aria-selected="true"]):not(:hover):not(:focus-visible):not(:active) {
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  text-shadow: none;
+}
+.google-sign-in:is(:hover, :focus-visible, :active) {
+  box-shadow: 0 0 8px rgba(66, 133, 244, .62),
+              0 0 18px rgba(66, 133, 244, .42),
+              0 0 30px rgba(66, 133, 244, .22);
+  transition: box-shadow .22s ease;
+}
+
+.google-sign-in { transition: box-shadow .22s ease; }
+
+
+/* Final dark-mode correction: pure-black canvas, quiet gray outlines, and
+   black Manage Equipment form cards. Light mode is intentionally unaffected. */
+:root:not([data-theme="light"]) {
+  color-scheme: dark;
+}
+:root:not([data-theme="light"]) html,
+:root:not([data-theme="light"]) body,
+:root:not([data-theme="light"]) .app,
+:root:not([data-theme="light"]) .content,
+:root:not([data-theme="light"]) main,
+:root:not([data-theme="light"]) .auth-body,
+:root:not([data-theme="light"]) .app.guest,
+:root:not([data-theme="light"]) .forced-password-layout {
+  background: #000000;
+}
+:root:not([data-theme="light"]) .sidebar,
+:root:not([data-theme="light"]) .topbar {
+  background: #000000;
+  border-color: rgba(255, 255, 255, .12);
+}
+:root:not([data-theme="light"]) .card,
+:root:not([data-theme="light"]) .stat,
+:root:not([data-theme="light"]) .equipment-filters,
+:root:not([data-theme="light"]) .equipment-card,
+:root:not([data-theme="light"]) .admin-equipment-card,
+:root:not([data-theme="light"]) .admin-equipment-editor,
+:root:not([data-theme="light"]) .flash,
+:root:not([data-theme="light"]) .account-popover,
+:root:not([data-theme="light"]) .auth-form-area,
+:root:not([data-theme="light"]) .modal,
+:root:not([data-theme="light"]) [role="dialog"] {
+  background: #050505;
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: none;
+}
+/* Manage Equipment forms and their surrounding cards stay genuinely black. */
+:root:not([data-theme="light"]) .admin-equipment-editor,
+:root:not([data-theme="light"]) .admin-item-form,
+:root:not([data-theme="light"]) .admin-equipment-card,
+:root:not([data-theme="light"]) .admin-equipment-card .equipment-card-body,
+:root:not([data-theme="light"]) .equipment-filters {
+  background: #000000;
+  border-color: rgba(255, 255, 255, .12);
+}
+:root:not([data-theme="light"]) .admin-equipment-editor input,
+:root:not([data-theme="light"]) .admin-equipment-editor select,
+:root:not([data-theme="light"]) .admin-item-form input,
+:root:not([data-theme="light"]) .admin-item-form select {
+  background: #050505;
+  border-color: rgba(255, 255, 255, .12);
+}
+:root:not([data-theme="light"]) .stats,
+:root:not([data-theme="light"]) table {
+  background: #000000;
+  border-color: rgba(255, 255, 255, .12);
+}
+:root:not([data-theme="light"]) th,
+:root:not([data-theme="light"]) .stat.hl {
+  background: #0b0b0b;
+}
+:root:not([data-theme="light"]) td,
+:root:not([data-theme="light"]) th,
+:root:not([data-theme="light"]) .stat,
+:root:not([data-theme="light"]) .card,
+:root:not([data-theme="light"]) .equipment-card,
+:root:not([data-theme="light"]) .admin-equipment-card,
+:root:not([data-theme="light"]) .equipment-filters,
+:root:not([data-theme="light"]) .admin-equipment-editor,
+:root:not([data-theme="light"]) .flash,
+:root:not([data-theme="light"]) input,
+:root:not([data-theme="light"]) select,
+:root:not([data-theme="light"]) textarea {
+  border-color: rgba(255, 255, 255, .12);
+}
+:root:not([data-theme="light"]) .equipment-card:hover,
+:root:not([data-theme="light"]) .admin-equipment-card:hover {
+  background: #050505;
+  border-color: rgba(255, 255, 255, .28);
+  outline: none;
+  box-shadow: none;
+}
+:root:not([data-theme="light"]) .sidebar nav a:hover,
+:root:not([data-theme="light"]) .sidebar nav a.active {
+  color: #ffffff;
+  background: #0b0b0b;
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: none;
+  text-shadow: none;
+}
+:root:not([data-theme="light"]) input,
+:root:not([data-theme="light"]) select,
+:root:not([data-theme="light"]) textarea {
+  color: #ffffff;
+  background: #050505;
+  border-color: rgba(255, 255, 255, .12);
+}
+:root:not([data-theme="light"]) input:focus,
+:root:not([data-theme="light"]) select:focus,
+:root:not([data-theme="light"]) textarea:focus,
+:root:not([data-theme="light"]) input:focus-visible,
+:root:not([data-theme="light"]) select:focus-visible,
+:root:not([data-theme="light"]) textarea:focus-visible {
+  border-color: rgba(255, 255, 255, .28);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .06);
+}
+:root:not([data-theme="light"]) button,
+:root:not([data-theme="light"]) .btn,
+:root:not([data-theme="light"]) .share {
+  border-radius: 0;
+}
+:root:not([data-theme="light"]) button:hover,
+:root:not([data-theme="light"]) .btn:hover,
+:root:not([data-theme="light"]) .share:hover {
+  box-shadow: 0 0 12px rgba(92, 140, 255, .2);
+}
+:root:not([data-theme="light"]) ::selection {
+  color: #ffffff;
+  background: rgba(92, 140, 255, .35);
+}
+
+/* Archive item control: left icon with a restrained bright glow in dark mode. */
+:root:not([data-theme="light"]) .archive-item,
+:root:not([data-theme="light"]) .archive-button,
+:root:not([data-theme="light"]) button.archive,
+:root:not([data-theme="light"]) button[name="archive"],
+:root:not([data-theme="light"]) [data-action="archive"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:root:not([data-theme="light"]) .archive-item::before,
+:root:not([data-theme="light"]) .archive-button::before,
+:root:not([data-theme="light"]) button.archive::before,
+:root:not([data-theme="light"]) button[name="archive"]::before,
+:root:not([data-theme="light"]) [data-action="archive"]::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  background: #ffffff;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, .95))
+          drop-shadow(0 0 7px rgba(92, 140, 255, .85));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5h18v12H3z'/%3E%3Cpath d='M3 7.5 5 4.5h5l2 2h7l2 1'/%3E%3Cpath d='M8 12h8M8 15.5h8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5h18v12H3z'/%3E%3Cpath d='M3 7.5 5 4.5h5l2 2h7l2 1'/%3E%3Cpath d='M8 12h8M8 15.5h8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+:root:not([data-theme="light"]) .archive-item:hover::before,
+:root:not([data-theme="light"]) .archive-button:hover::before,
+:root:not([data-theme="light"]) button.archive:hover::before,
+:root:not([data-theme="light"]) button[name="archive"]:hover::before,
+:root:not([data-theme="light"]) [data-action="archive"]:hover::before {
+  background: #5c8cff;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 1))
+          drop-shadow(0 0 10px rgba(92, 140, 255, 1))
+          drop-shadow(0 0 18px rgba(92, 140, 255, .65));
+}
+
+/* ========================================================================== 
+   TARGETED UI FIXES — Manage Equipment, Chat, Request Queue
+   These rules are intentionally limited to the three requested areas.
+   ========================================================================== */
+
+/* 1) Manage Equipment: Archive button icon on the left and grouped glow. */
+:root:not([data-theme="light"]) .admin-item-form .archive-item,
+:root:not([data-theme="light"]) .admin-item-form .archive-button,
+:root:not([data-theme="light"]) .admin-item-form button.archive,
+:root:not([data-theme="light"]) .admin-item-form button[name="archive"],
+:root:not([data-theme="light"]) .admin-item-form [data-action="archive"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+:root:not([data-theme="light"]) .admin-item-form .archive-item::before,
+:root:not([data-theme="light"]) .admin-item-form .archive-button::before,
+:root:not([data-theme="light"]) .admin-item-form button.archive::before,
+:root:not([data-theme="light"]) .admin-item-form button[name="archive"]::before,
+:root:not([data-theme="light"]) .admin-item-form [data-action="archive"]::before {
+  content: "";
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  background: #ffffff;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, .95))
+          drop-shadow(0 0 8px rgba(255, 255, 255, .55));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5h18v12H3z'/%3E%3Cpath d='M3 7.5 5 4.5h5l2 2h7l2 1'/%3E%3Cpath d='M8 12h8M8 15.5h8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5h18v12H3z'/%3E%3Cpath d='M3 7.5 5 4.5h5l2 2h7l2 1'/%3E%3Cpath d='M8 12h8M8 15.5h8'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: filter .2s ease, background-color .2s ease;
+}
+
+:root:not([data-theme="light"]) .admin-item-form .archive-item:hover,
+:root:not([data-theme="light"]) .admin-item-form .archive-item:focus-visible,
+:root:not([data-theme="light"]) .admin-item-form .archive-button:hover,
+:root:not([data-theme="light"]) .admin-item-form .archive-button:focus-visible,
+:root:not([data-theme="light"]) .admin-item-form button.archive:hover,
+:root:not([data-theme="light"]) .admin-item-form button.archive:focus-visible,
+:root:not([data-theme="light"]) .admin-item-form button[name="archive"]:hover,
+:root:not([data-theme="light"]) .admin-item-form button[name="archive"]:focus-visible,
+:root:not([data-theme="light"]) .admin-item-form [data-action="archive"]:hover,
+:root:not([data-theme="light"]) .admin-item-form [data-action="archive"]:focus-visible {
+  color: #ffffff;
+  text-shadow: 0 0 5px rgba(255, 255, 255, .95), 0 0 13px rgba(255, 255, 255, .55);
+  box-shadow: 0 0 10px rgba(255, 255, 255, .42), 0 0 24px rgba(255, 255, 255, .2);
+}
+
+:root:not([data-theme="light"]) .admin-item-form .archive-item:hover::before,
+:root:not([data-theme="light"]) .admin-item-form .archive-item:focus-visible::before,
+:root:not([data-theme="light"]) .admin-item-form .archive-button:hover::before,
+:root:not([data-theme="light"]) .admin-item-form .archive-button:focus-visible::before,
+:root:not([data-theme="light"]) .admin-item-form button.archive:hover::before,
+:root:not([data-theme="light"]) .admin-item-form button.archive:focus-visible::before,
+:root:not([data-theme="light"]) .admin-item-form button[name="archive"]:hover::before,
+:root:not([data-theme="light"]) .admin-item-form button[name="archive"]:focus-visible::before,
+:root:not([data-theme="light"]) .admin-item-form [data-action="archive"]:hover::before,
+:root:not([data-theme="light"]) .admin-item-form [data-action="archive"]:focus-visible::before {
+  background: #ffffff;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 1))
+          drop-shadow(0 0 11px rgba(255, 255, 255, .9))
+          drop-shadow(0 0 20px rgba(255, 255, 255, .55));
+}
+
+/* 2) Chat: remove blue accent treatment only inside Chat in dark mode. */
+:root:not([data-theme="light"]) .chat-page .chat-conversation.is-active {
+  color: #ffffff;
+  border-left-color: #ffffff;
+}
+:root:not([data-theme="light"]) .chat-page .chat-conversation.is-active::before {
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, .12) 0,
+    rgba(255, 255, 255, .35) 2px,
+    #ffffff 4px 6px,
+    rgba(255, 255, 255, .3) 8px,
+    rgba(255, 255, 255, .12) 14px,
+    transparent 22px);
+}
+:root:not([data-theme="light"]) .chat-page .chat-unread-badge {
+  color: #000000;
+  background: #ffffff;
+}
+:root:not([data-theme="light"]) .chat-page .chat-message.is-own {
+  color: #ffffff;
+  background: #111111;
+  border-color: rgba(255, 255, 255, .2);
+}
+:root:not([data-theme="light"]) .chat-page .chat-item-option input,
+:root:not([data-theme="light"]) .chat-page .chat-filter-options input[type="checkbox"] {
+  accent-color: #ffffff;
+}
+:root:not([data-theme="light"]) .chat-page .chat-attach-toggle,
+:root:not([data-theme="light"]) .chat-page .chat-filter-toggle,
+:root:not([data-theme="light"]) .chat-page .chat-filter-clear,
+:root:not([data-theme="light"]) .chat-page .chat-item-picker-heading button {
+  color: #ffffff;
+}
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled) {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, .25);
+}
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled):hover,
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled):focus-visible {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, .8), 0 0 28px rgba(255, 255, 255, .35);
+}
+
+/* 3) Request Queue search: longer and slightly taller, responsive on mobile. */
+:root:not([data-theme="light"]) .request-queue-search,
+:root:not([data-theme="light"]) .request-search,
+:root:not([data-theme="light"]) [data-request-search] {
+  width: min(100%, 380px);
+}
+:root:not([data-theme="light"]) .request-queue-search input,
+:root:not([data-theme="light"]) .request-search input,
+:root:not([data-theme="light"]) [data-request-search] input {
+  width: 100%;
+  height: 44px;
+}
+@media (max-width: 700px) {
+  :root:not([data-theme="light"]) .request-queue-search,
+  :root:not([data-theme="light"]) .request-search,
+  :root:not([data-theme="light"]) [data-request-search] {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* Request Queue search spacing and horizontal width refinement. */
+:root:not([data-theme="light"]) .request-queue-search,
+:root:not([data-theme="light"]) .request-search,
+:root:not([data-theme="light"]) [data-request-search],
+:root:not([data-theme="light"]) .request-queue .admin-stock-search {
+  width: min(100%, 720px);
+  max-width: 720px;
+  margin-top: 18px;
+}
+
+:root:not([data-theme="light"]) .request-queue-search input,
+:root:not([data-theme="light"]) .request-search input,
+:root:not([data-theme="light"]) [data-request-search] input,
+:root:not([data-theme="light"]) .request-queue .admin-stock-search input {
+  width: 100%;
+}
+
+/* Adds separation when the request count and search are siblings in the header. */
+:root:not([data-theme="light"]) .request-queue,
+:root:not([data-theme="light"]) .request-queue-heading,
+:root:not([data-theme="light"]) .request-queue-header {
+  row-gap: 18px;
+}
+
+@media (max-width: 700px) {
+  :root:not([data-theme="light"]) .request-queue-search,
+  :root:not([data-theme="light"]) .request-search,
+  :root:not([data-theme="light"]) [data-request-search],
+  :root:not([data-theme="light"]) .request-queue .admin-stock-search {
+    width: 100%;
+    max-width: none;
+    margin-top: 14px;
+  }
+}
+
+/* Chat Send Message: visible glow at rest and a stronger glow on hover. */
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled),
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer .chat-send:not(:disabled),
+:root:not([data-theme="light"]) .chat-page button[data-chat-send]:not(:disabled) {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+  box-shadow: 0 0 8px rgba(255, 255, 255, .58),
+              0 0 18px rgba(255, 255, 255, .28);
+}
+
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled):hover,
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled):focus-visible,
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer .chat-send:not(:disabled):hover,
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer .chat-send:not(:disabled):focus-visible,
+:root:not([data-theme="light"]) .chat-page button[data-chat-send]:not(:disabled):hover,
+:root:not([data-theme="light"]) .chat-page button[data-chat-send]:not(:disabled):focus-visible {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 10px rgba(255, 255, 255, .95),
+              0 0 24px rgba(255, 255, 255, .72),
+              0 0 44px rgba(255, 255, 255, .38);
+}
+
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer button[data-chat-send]:not(:disabled):active,
+:root:not([data-theme="light"]) .chat-page .chat-composer-footer .chat-send:not(:disabled):active,
+:root:not([data-theme="light"]) .chat-page button[data-chat-send]:not(:disabled):active {
+  transform: translateY(0);
+  box-shadow: 0 0 8px rgba(255, 255, 255, .8),
+              0 0 20px rgba(255, 255, 255, .42);
+}
+
+
+/* Archive button icon: explicit styling for the rendered admin-delete-button markup. */
+.admin-equipment-card .admin-delete-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-equipment-card .archive-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: currentColor;
+  transition: color .2s ease, filter .2s ease;
+}
+:root:not([data-theme="light"]) .admin-equipment-card .archive-icon {
+  color: #ffffff;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, .8)) drop-shadow(0 0 8px rgba(255, 255, 255, .45));
+}
+.admin-equipment-card .admin-delete-button:hover .archive-icon,
+.admin-equipment-card .admin-delete-button:focus-visible .archive-icon {
+  color: currentColor;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, .95)) drop-shadow(0 0 11px rgba(255, 255, 255, .75));
+}
+.admin-equipment-card .admin-delete-button:hover span,
+.admin-equipment-card .admin-delete-button:focus-visible span {
+  text-shadow: 0 0 5px rgba(255, 255, 255, .95), 0 0 13px rgba(255, 255, 255, .65);
+}
+
+/* Request Queue search width only; keep its shared input styling and height unchanged. */
+.request-queue-search {
+  width: min(100%, 720px);
+  max-width: 720px;
+}
+.request-queue-search input { width: 100%; }
+@media (max-width: 700px) {
+  .request-queue-search {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* Native logout confirmation dialog, shared by all authenticated account menus. */
+.logout-confirmation-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 30px 24px 22px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .58);
+  opacity: 0;
+  transform: translateY(8px) scale(.97);
+  transition: opacity .22s ease, transform .22s cubic-bezier(.2, .8, .2, 1);
+  font-family: var(--sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}
+.logout-confirmation-dialog[open] { display: block; }
+.logout-confirmation-dialog.is-open { opacity: 1; transform: translateY(0) scale(1); }
+.logout-confirmation-dialog::backdrop {
+  background: rgba(0, 0, 0, .62);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity .22s ease;
+}
+.logout-confirmation-dialog.is-open::backdrop { opacity: 1; }
+.logout-confirmation-dialog h2 {
+  margin: 0 34px 10px 0;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+.logout-confirmation-dialog p {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.logout-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: 24px/1 var(--sans, system-ui, sans-serif);
+  box-shadow: none;
+}
+.logout-dialog-close:hover,
+.logout-dialog-close:focus-visible {
+  color: var(--ink);
+  background: var(--surface-2);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.logout-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 25px;
+}
+.logout-dialog-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 14px !important;
+  font: 550 13px/1.2 var(--sans, system-ui, sans-serif);
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.logout-dialog-actions .logout-dialog-stay {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.logout-dialog-actions .logout-dialog-stay:hover,
+.logout-dialog-actions .logout-dialog-stay:focus-visible {
+  color: var(--ink);
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+.logout-dialog-actions .logout-dialog-confirm {
+  color: var(--surface);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: none;
+}
+.logout-dialog-actions .logout-dialog-confirm:hover,
+.logout-dialog-actions .logout-dialog-confirm:focus-visible {
+  color: var(--surface);
+  background: var(--ink);
+  border-color: var(--ink);
+  filter: brightness(.92);
+  box-shadow: none;
+}
+@media (max-width: 480px) {
+  .logout-confirmation-dialog {
+    width: calc(100vw - 24px);
+    padding: 28px 18px 18px;
+    border-radius: 16px;
+  }
+  .logout-dialog-actions { flex-direction: column; gap: 9px; margin-top: 22px; }
+  .logout-dialog-actions button { width: 100%; }
+}
+
+/* Smooth, rounded surface and transitions; the active data-theme also resolves System mode. */
+.logout-confirmation-dialog {
+  border-radius: 22px;
+  background-clip: padding-box;
+  transition: opacity .24s cubic-bezier(.4, 0, 1, 1),
+              transform .34s cubic-bezier(.4, 0, 1, 1),
+              color .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.logout-confirmation-dialog.is-open {
+  transition: opacity .36s cubic-bezier(.16, 1, .3, 1),
+              transform .4s cubic-bezier(.16, 1, .3, 1),
+              color .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.logout-confirmation-dialog::backdrop { transition: opacity .26s cubic-bezier(.4, 0, 1, 1); }
+.logout-confirmation-dialog.is-open::backdrop { transition: opacity .36s cubic-bezier(.16, 1, .3, 1); }
+
+:root[data-theme="light"] .logout-confirmation-dialog {
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .18);
+}
+@media (max-width: 480px) {
+  .logout-confirmation-dialog { border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logout-confirmation-dialog,
+  .logout-confirmation-dialog::backdrop,
+  .logout-dialog-actions button { transition: none; }
 }
