@@ -45,6 +45,28 @@ function page(req, title, body, options = {}) {
   const safeBody = String(body).replace(/<form\b([^>]*\bmethod\s*=\s*([\"'])post\2[^>]*)>/gi, match => `${match}<input type=\"hidden\" name=\"_csrf\" value=\"${esc(csrfToken)}\">`);
   const authFlashInsidePanel = Boolean(flash && !u && ['/login', '/register'].includes(path) && safeBody.includes('<div class="auth-form-area">'));
   const guestSafeBody = authFlashInsidePanel ? safeBody.replace('<div class="auth-form-area">', `<div class="auth-form-area">${flashHtml}`) : safeBody;
+  const logoutConfirmationDialog = `<dialog class="logout-confirmation-dialog" data-logout-confirmation aria-labelledby="logout-confirmation-title">
+    <div class="logout-confirmation-content">
+      <button class="logout-confirmation-close" type="button" data-cancel-logout aria-label="Close">×</button>
+      <h2 id="logout-confirmation-title">Are you sure you want to log out?</h2>
+      <p>Are you sure you want to end your current session?</p>
+      <div class="logout-confirmation-actions">
+        <button class="logout-confirmation-cancel" type="button" data-cancel-logout>Stay logged in</button>
+        <button class="logout-confirmation-confirm" type="button" data-confirm-logout>Log out</button>
+      </div>
+    </div>
+  </dialog>`;
+  const resetPasswordConfirmationDialog = `<dialog class="logout-confirmation-dialog reset-password-confirmation-dialog" data-reset-password-confirmation aria-labelledby="reset-password-confirmation-title">
+    <div class="logout-confirmation-content">
+      <button class="logout-confirmation-close" type="button" data-cancel-reset-password aria-label="Close">×</button>
+      <h2 id="reset-password-confirmation-title">ARE YOU SURE YOU WANT TO RESET THE PASSWORD?</h2>
+      <p>This will initiate a password reset for the selected account. Do you want to continue?</p>
+      <div class="logout-confirmation-actions">
+        <button class="logout-confirmation-cancel" type="button" data-cancel-reset-password>Cancel</button>
+        <button class="logout-confirmation-confirm" type="button" data-confirm-reset-password>Reset Password</button>
+      </div>
+    </div>
+  </dialog>`;
   const intro = `<div id="site-intro" class="site-intro" role="status" aria-live="polite">
     <div class="site-intro-content">
       <div class="site-intro-logo" aria-hidden="true">
@@ -58,10 +80,9 @@ function page(req, title, body, options = {}) {
       <p id="site-intro-tagline" class="site-intro-tagline" hidden>CSPC Vault</p>
     </div>
   </div>`;
-  const bodyClass = u ? 'portal-body' : `auth-body${path === '/login' ? ' login-landing' : ''}`;
-  const head = `<!doctype html><html lang="en" data-theme-storage-key="${esc(themeStorageKey)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="csrf-token" content="${esc(csrfToken)}"><title>${esc(tabTitle)}</title><link id="animated-favicon" rel="icon" type="image/png" sizes="96x96" href="/favicon.png"><script>(()=>{try{const key=document.documentElement.dataset.themeStorageKey||'cspc-theme:guest';const saved=localStorage.getItem(key);const preference=saved==='light'||saved==='dark'?saved:'system';document.documentElement.dataset.themePreference=preference;document.documentElement.dataset.theme=preference==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):preference;if(localStorage.getItem('cspc-sidebar')==='hidden')document.documentElement.dataset.sidebar='hidden';const savedSidebarWidth=Number(localStorage.getItem('cspc-sidebar-width'));if(Number.isFinite(savedSidebarWidth)&&savedSidebarWidth>=180){const maxSidebarWidth=Math.min(420,Math.floor(window.innerWidth*.42));document.documentElement.style.setProperty('--sidebar-width',Math.max(180,Math.min(maxSidebarWidth,savedSidebarWidth))+'px')}const navTransition=sessionStorage.getItem('cspc-sidebar-nav-transition');if(navTransition==='up'||navTransition==='down'){document.documentElement.dataset.navTransition=navTransition;sessionStorage.removeItem('cspc-sidebar-nav-transition')}const introSeen=sessionStorage.getItem('cspc-intro-seen-v2')==='1';sessionStorage.setItem('cspc-intro-seen-v2','1');if(introSeen&&!${replayIntro})document.documentElement.dataset.introSeen='true'}catch(e){document.documentElement.dataset.theme='light'}})()</script><link rel="stylesheet" href="/style.css"><script src="/monument-particles.js" defer></script><script src="/app.js" defer></script><script src="/favicon.js" defer></script><script src="/intro.js" defer></script><script src="/chat.js" defer></script></head><body class="${bodyClass}">${intro}`;
+  const head = `<!doctype html><html lang="en" data-theme-storage-key="${esc(themeStorageKey)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="csrf-token" content="${esc(csrfToken)}"><title>${esc(tabTitle)}</title><link id="animated-favicon" rel="icon" type="image/png" sizes="96x96" href="/favicon.png"><script>(()=>{try{const key=document.documentElement.dataset.themeStorageKey||'cspc-theme:guest';const saved=localStorage.getItem(key);const preference=saved==='light'||saved==='dark'?saved:'system';document.documentElement.dataset.themePreference=preference;document.documentElement.dataset.theme=preference==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):preference;if(localStorage.getItem('cspc-sidebar')==='hidden')document.documentElement.dataset.sidebar='hidden';const savedSidebarWidth=Number(localStorage.getItem('cspc-sidebar-width'));if(Number.isFinite(savedSidebarWidth)&&savedSidebarWidth>=180){const maxSidebarWidth=Math.min(420,Math.floor(window.innerWidth*.42));document.documentElement.style.setProperty('--sidebar-width',Math.max(180,Math.min(maxSidebarWidth,savedSidebarWidth))+'px')}const navTransition=sessionStorage.getItem('cspc-sidebar-nav-transition');if(navTransition==='up'||navTransition==='down'){document.documentElement.dataset.navTransition=navTransition;sessionStorage.removeItem('cspc-sidebar-nav-transition')}const introSeen=sessionStorage.getItem('cspc-intro-seen-v2')==='1';sessionStorage.setItem('cspc-intro-seen-v2','1');if(introSeen&&!${replayIntro})document.documentElement.dataset.introSeen='true'}catch(e){document.documentElement.dataset.theme='light'}})()</script><link rel="stylesheet" href="/style.css"><script src="/monument-particles.js" defer></script><script src="/app.js" defer></script><script src="/favicon.js" defer></script><script src="/intro.js" defer></script><script src="/chat.js" defer></script></head><body class="${u ? 'portal-body' : 'auth-body'}">${intro}`;
   if (!u) return `${head}<div class="app guest"><div class="content"><main>${authFlashInsidePanel ? '' : flashHtml}${guestSafeBody}</main></div></div></body></html>`;
-  if (u.must_change_password) return `${head}<div class="forced-password-layout"><main>${flashHtml}${safeBody}</main></div></body></html>`;
+  if (u.must_change_password) return `${head}<div class="forced-password-layout"><main>${flashHtml}${safeBody}</main></div>${logoutConfirmationDialog}${resetPasswordConfirmationDialog}</body></html>`;
   const side = u.role === 'admin'
     ? (u.admin_scope === 'system'
       ? ''
@@ -86,24 +107,20 @@ function page(req, title, body, options = {}) {
     : `<span class="account-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7 14 5-5 5 5"/></svg><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span>`;
   const account = `<div class="account-menu"><button class="account-trigger" type="button" data-account-toggle aria-expanded="false" aria-haspopup="true" aria-controls="account-menu" aria-label="Open account menu for ${esc(u.name)}" title="Open account menu"><span class="avatar" aria-hidden="true"><span class="avatar-initial">${avatarInitial}</span>${avatarImage}</span><span class="who"><strong>${esc(u.name)}</strong><small>${esc(u.email)}</small></span>${accountExpandIcon}</button><div class="account-popover" id="account-menu" data-account-menu hidden><span class="account-menu-name">${esc(u.name)}</span><small>${esc(u.email)}</small><button class="account-menu-action" type="button" data-open-password-dialog>Change password</button><form method="post" action="/logout"><button class="signout-button">Sign out</button></form></div>${passwordDialog}</div>`;
   const accountWithCsrf = account.replace(/<form\b([^>]*\bmethod\s*=\s*(["\'])post\2[^>]*)>/gi, match => `${match}<input type="hidden" name="_csrf" value="${esc(csrfToken)}">`);
-  const logoutConfirmationDialog = `<dialog class="logout-confirmation-dialog" data-logout-dialog aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-message">
-    <button class="logout-dialog-close" type="button" data-logout-close aria-label="Close confirmation">×</button>
-    <h2 id="logout-dialog-title">Are you sure you want to log out?</h2>
-    <p id="logout-dialog-message">Are you sure you want to end your current session?</p>
-    <div class="logout-dialog-actions"><button class="logout-dialog-stay" type="button" data-logout-stay>Stay logged in</button><button class="logout-dialog-confirm" type="button" data-logout-confirm>Log out</button></div>
-  </dialog>`;
   const floatingControls = isSystemAdmin
     ? `<div class="floating-portal-controls"><div class="floating-controls-bar"><div class="system-admin-account-card">${accountWithCsrf}</div><div class="system-admin-theme-card">${themeSelector}</div></div></div>`
     : '';
   const leftControlPanel = !isSystemAdmin
     ? `<aside class="sidebar" id="control-sidebar"><div class="sidebar-heading"><a class="brand" href="/" aria-label="CSPC Vault"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path class="brand-orbit" d="M24 4a20 20 0 1 1-14.14 5.86"/><path class="brand-orbit brand-orbit-secondary" d="M24 10a14 14 0 1 1-9.9 4.1"/><path class="brand-core" d="m24 13 11 6.35v12.3L24 38l-11-6.35v-12.3z"/><path class="brand-core-lines" d="M24 13v12.5m11-6.15-11 6.15-11-6.15"/></svg></span><span class="brand-copy">CSPC<small>VAULT</small></span></a><button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="Hide sidebar" title="Hide sidebar" aria-controls="control-sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m8-11-3 3 3 3"/></svg></button></div><nav aria-label="Main navigation">${side}</nav>${options.sidebarControls || ''}<div class="sidebar-bottom">${themeSwitcherTrigger}${themeSelector}<div class="sidebar-account-card">${accountWithCsrf}</div></div></aside>`
     : '';
-  return `${head}<div class="app${isSystemAdmin ? ' system-admin-portal' : ' sidebar-portal'}${isDepartmentAdmin ? ' dept-account-portal' : ''}${u.role === 'borrower' ? ' borrower-portal' : ''}">${leftControlPanel}${floatingControls}<div class="content"><main>${flashHtml}${safeBody}</main></div></div>${logoutConfirmationDialog}</body></html>`;
+  return `${head}<div class="app${isSystemAdmin ? ' system-admin-portal' : ' sidebar-portal'}${isDepartmentAdmin ? ' dept-account-portal' : ''}${u.role === 'borrower' ? ' borrower-portal' : ''}">${leftControlPanel}${floatingControls}<div class="content"><main>${flashHtml}${safeBody}</main></div></div>${logoutConfirmationDialog}${resetPasswordConfirmationDialog}</body></html>`;
 }
 const badge = s => `<span class="badge ${esc(s)}">${esc(s)}</span>`;
-const stats = items => `<div class="stats">${items.map(([l, v, hl]) => {
+const stats = items => `<div class="stats${items.length > 4 ? ' stats--five' : ''}">${items.map(([l, v, hl]) => {
   const label = String(l).toLowerCase();
-  const icon = label.includes('overdue')
+  const icon = label.includes('borrower')
+    ? '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.3-3.2 2.3-5 5.5-5s5.2 1.8 5.5 5M16 5.3a3.1 3.1 0 0 1 0 5.9m1.2 2.8c2.1.6 3.3 2.2 3.5 5"/></svg>'
+    : label.includes('overdue')
     ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2M18.5 5.5l1.5-1.5"/></svg>'
     : label.includes('loan')
       ? '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22zM4 5.5v14A2.5 2.5 0 0 1 6.5 17H20M8 7h8M8 10h7"/></svg>'

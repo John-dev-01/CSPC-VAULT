@@ -546,12 +546,16 @@ router.post('/verify-email', (req, res) => {
   res.redirect('/login');
 });
 
+const changePasswordPage = (forced, message = '') => `<section class="auth-form-area change-password-page"><span class="auth-kicker">ACCOUNT SECURITY</span><h1>${forced ? 'Set a new password' : 'Change password'}</h1>
+  <p>${forced ? 'For security, change the temporary password before using your account.' : 'Use at least 12 characters with uppercase, lowercase, a number, and a symbol.'}</p>
+  ${forced ? '<form class="change-password-back-form" method="post" action="/logout"><button class="change-password-back" type="submit"><span aria-hidden="true">←</span> Back to sign in</button></form>' : ''}
+  ${message ? `<p class="flash error" role="alert">${esc(message)}</p>` : ''}
+  <form method="post" action="/change-password" class="auth-card">${passwordField('Current password','current-password','current_password','current-password')}${passwordField('New password','new-password','new_password','new-password')}${passwordField('Confirm new password','confirm-password','confirm_password','new-password')}<button>Update password</button></form></section>`;
+
 router.get('/change-password', (req, res) => {
   if (!req.session.user) return res.redirect('/login');
   const forced = req.session.user.must_change_password;
-  const body = `<section class="auth-form-area"><span class="auth-kicker">ACCOUNT SECURITY</span><h1>${forced ? 'Set a new password' : 'Change password'}</h1>
-    <p>${forced ? 'For security, change the temporary password before using your account.' : 'Use at least 12 characters with uppercase, lowercase, a number, and a symbol.'}</p>
-    <form method="post" action="/change-password" class="auth-card">${passwordField('Current password','current-password','current_password','current-password')}${passwordField('New password','new-password','new_password','new-password')}${passwordField('Confirm new password','confirm-password','confirm_password','new-password')}<button>Update password</button></form></section>`;
+  const body = changePasswordPage(forced);
   res.send(req.app.locals.page(req, 'Change password', body));
 });
 
@@ -564,7 +568,7 @@ router.post('/change-password', (req, res) => {
   const confirmPassword = typeof req.body.confirm_password === 'string' ? req.body.confirm_password : '';
   const account = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(sessionUser.id);
   const fail = message => {
-    if (sessionUser.must_change_password) return res.status(400).send(req.app.locals.page(req, 'Change password', `<section class="auth-form-area"><h1>Set a new password</h1><p class="flash error">${esc(message)}</p><form method="post" action="/change-password" class="auth-card">${passwordField('Current password','current-password','current_password','current-password')}${passwordField('New password','new-password','new_password','new-password')}${passwordField('Confirm new password','confirm-password','confirm_password','new-password')}<button>Update password</button></form></section>`));
+    if (sessionUser.must_change_password) return res.status(400).send(req.app.locals.page(req, 'Change password', changePasswordPage(true, message)));
     req.session.flash = { type: 'error', msg: message };
     res.redirect(backTo);
   };

@@ -73,7 +73,7 @@ async function sendVerificationLink(email, link) {
     description: 'Verify using this link within 10 minutes',
     subject: 'Verify your CSPC Equipment Desk email',
     text: `Open this link to verify your CSPC email and create your borrower account. After verification, you will be redirected to Sign in. The link expires in 10 minutes and works once. If you did not request an account, ignore this email.\n\n${link}`,
-    html: `<p>Open the button below to verify your CSPC email and create your borrower account. After verification, you will be redirected to Sign in automatically.</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#146c5b;color:#fff;text-decoration:none;border-radius:6px">Verify my email</a></p><p>This link expires in 10 minutes and can be used only once. If you did not request an account, ignore this email.</p><p>If the button does not work, copy and paste this address into your browser:</p><p><a href="${link}">${link}</a></p>`,
+    html: `<p>Open the button below to verify your CSPC email and create your borrower account. After verification, you will be redirected to Sign in automatically.</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#000000 !important;color:#FFFFFF !important;text-decoration:none;border-radius:6px;text-align:center">Verify my email</a></p><p>This link expires in 10 minutes and can be used only once. If you did not request an account, ignore this email.</p><p>If the button does not work, copy and paste this address into your browser:</p><p><a href="${link}">${link}</a></p>`,
   });
 }
 

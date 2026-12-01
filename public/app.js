@@ -20,83 +20,49 @@
   let themePreference = ['system', 'light', 'dark'].includes(root.dataset.themePreference) ? root.dataset.themePreference : 'system';
   const themeStorageKey = root.dataset.themeStorageKey || 'cspc-theme:guest';
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  let theme = root.dataset.theme === 'light' ? 'light' : 'dark';
+  const resolveSystemTheme = () => systemThemeQuery.matches ? 'dark' : 'light';
+  let theme = root.dataset.theme === 'light' || root.dataset.theme === 'dark'
+    ? root.dataset.theme
+    : themePreference === 'system' ? resolveSystemTheme() : themePreference;
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-  const logoutDialog = document.querySelector('[data-logout-dialog]');
+  const logoutDialog = document.querySelector('[data-logout-confirmation]');
   let pendingLogoutForm = null;
-  let pendingLogoutSubmitter = null;
-  let logoutDialogCloseTimer = null;
-  const closeLogoutDialog = (afterClose, restoreFocus = true) => {
-    if (!logoutDialog?.open) { afterClose?.(); return; }
-    if (logoutDialogCloseTimer) window.clearTimeout(logoutDialogCloseTimer);
-    logoutDialog.classList.remove('is-open');
-    logoutDialog.dataset.closing = 'true';
-    logoutDialogCloseTimer = window.setTimeout(() => {
-      logoutDialog.close();
-      logoutDialog.dataset.closing = 'false';
-      logoutDialogCloseTimer = null;
-      afterClose?.();
-      if (restoreFocus) document.querySelector('[data-account-toggle]')?.focus({ preventScroll: true });
-    }, 360);
-  };
-  const openLogoutDialog = (form, submitter) => {
-    if (!logoutDialog) return false;
-    if (logoutDialogCloseTimer) window.clearTimeout(logoutDialogCloseTimer);
-    logoutDialogCloseTimer = null;
-    pendingLogoutForm = form;
-    pendingLogoutSubmitter = submitter instanceof HTMLElement ? submitter : null;
-    logoutDialog.dataset.closing = 'false';
-    if (!logoutDialog.open) logoutDialog.showModal();
-    logoutDialog.classList.remove('is-open');
-    void logoutDialog.offsetWidth;
-    window.requestAnimationFrame(() => {
-      if (!logoutDialog.open) return;
-      logoutDialog.classList.add('is-open');
-      logoutDialog.querySelector('[data-logout-stay]')?.focus({ preventScroll: true });
-    });
-    return true;
-  };
-  const dismissLogoutDialog = () => {
-    if (!logoutDialog || logoutDialog.dataset.closing === 'true') return;
-    closeLogoutDialog(() => {
+  let confirmedLogoutForm = null;
+  const cancelLogoutButtons = logoutDialog?.querySelectorAll('[data-cancel-logout]') || [];
+  const confirmLogoutButton = logoutDialog?.querySelector('[data-confirm-logout]');
+  cancelLogoutButtons.forEach(button => button.addEventListener('click', () => {
+    pendingLogoutForm = null;
+    if (logoutDialog.open) logoutDialog.close('cancel');
+  }));
+  logoutDialog?.addEventListener('click', event => {
+    if (event.target === logoutDialog) {
       pendingLogoutForm = null;
-      pendingLogoutSubmitter = null;
-    });
-  };
-  if (logoutDialog) {
-    logoutDialog.querySelectorAll('[data-logout-close], [data-logout-stay]').forEach(button => {
-      button.addEventListener('click', dismissLogoutDialog);
-    });
-    logoutDialog.querySelector('[data-logout-confirm]')?.addEventListener('click', () => {
-      if (logoutDialog.dataset.closing === 'true') return;
-      const form = pendingLogoutForm;
-      const submitter = pendingLogoutSubmitter;
-      closeLogoutDialog(() => {
-        pendingLogoutForm = null;
-        pendingLogoutSubmitter = null;
-        if (!form) return;
-        form.dataset.logoutConfirmed = 'true';
-        if (submitter && form.contains(submitter)) form.requestSubmit(submitter);
-        else form.requestSubmit();
-      }, false);
-    });
-    logoutDialog.addEventListener('click', event => {
-      if (event.target === logoutDialog) dismissLogoutDialog();
-    });
-    logoutDialog.addEventListener('cancel', event => {
-      event.preventDefault();
-      dismissLogoutDialog();
-    });
-  }
+      logoutDialog.close('cancel');
+    }
+  });
+  logoutDialog?.addEventListener('cancel', () => { pendingLogoutForm = null; });
+  confirmLogoutButton?.addEventListener('click', () => {
+    const form = pendingLogoutForm;
+    pendingLogoutForm = null;
+    if (!form) {
+      if (logoutDialog.open) logoutDialog.close('cancel');
+      return;
+    }
+    confirmedLogoutForm = form;
+    logoutDialog.close('confirm');
+    form.requestSubmit();
+  });
   document.addEventListener('submit', event => {
     const form = event.target.closest('form[action="/logout"]');
-    if (!form || form.dataset.csrfRefreshing === 'true') return;
-    if (form.dataset.logoutConfirmed !== 'true') {
+    if (!form) return;
+    if (logoutDialog && confirmedLogoutForm !== form) {
       event.preventDefault();
-      if (openLogoutDialog(form, event.submitter)) return;
-    } else {
-      delete form.dataset.logoutConfirmed;
+      pendingLogoutForm = form;
+      if (!logoutDialog.open) logoutDialog.showModal();
+      return;
     }
+    if (confirmedLogoutForm === form) confirmedLogoutForm = null;
+    if (form.dataset.csrfRefreshing === 'true') return;
     event.preventDefault();
     form.dataset.csrfRefreshing = 'true';
     fetch('/csrf-token', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
@@ -116,6 +82,46 @@
         delete form.dataset.csrfRefreshing;
         form.submit();
       });
+  });
+  const resetPasswordDialog = document.querySelector('[data-reset-password-confirmation]');
+  let pendingResetPasswordForm = null;
+  let confirmedResetPasswordForm = null;
+  let resetPasswordSubmitting = false;
+  const cancelResetPasswordButtons = resetPasswordDialog?.querySelectorAll('[data-cancel-reset-password]') || [];
+  const confirmResetPasswordButton = resetPasswordDialog?.querySelector('[data-confirm-reset-password]');
+  const closeResetPasswordDialog = () => {
+    pendingResetPasswordForm = null;
+    if (resetPasswordDialog?.open) resetPasswordDialog.close('cancel');
+  };
+  cancelResetPasswordButtons.forEach(button => button.addEventListener('click', closeResetPasswordDialog));
+  resetPasswordDialog?.addEventListener('click', event => {
+    if (event.target === resetPasswordDialog) closeResetPasswordDialog();
+  });
+  resetPasswordDialog?.addEventListener('cancel', closeResetPasswordDialog);
+  confirmResetPasswordButton?.addEventListener('click', () => {
+    const form = pendingResetPasswordForm;
+    pendingResetPasswordForm = null;
+    if (!form || resetPasswordSubmitting) {
+      closeResetPasswordDialog();
+      return;
+    }
+    resetPasswordSubmitting = true;
+    confirmedResetPasswordForm = form;
+    confirmResetPasswordButton.disabled = true;
+    resetPasswordDialog.close('confirm');
+    form.requestSubmit();
+  });
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('form.department-password-reset-request');
+    if (!form) return;
+    if (confirmedResetPasswordForm === form) {
+      confirmedResetPasswordForm = null;
+      return;
+    }
+    event.preventDefault();
+    if (resetPasswordSubmitting) return;
+    pendingResetPasswordForm = form;
+    if (resetPasswordDialog && !resetPasswordDialog.open) resetPasswordDialog.showModal();
   });
   const departmentOptions = (() => {
     try { return JSON.parse(document.querySelector('.auth-shell')?.dataset.departments || '[]'); }
@@ -301,9 +307,7 @@
   let themeTransitionTimer;
   const applyThemePreference = (preference, persist = false, animate = false, sourceEvent = null) => {
     const nextPreference = ['system', 'light', 'dark'].includes(preference) ? preference : 'system';
-    const nextTheme = nextPreference === 'system'
-      ? (systemThemeQuery.matches ? 'dark' : 'light')
-      : nextPreference;
+    const nextTheme = nextPreference === 'system' ? resolveSystemTheme() : nextPreference;
     const appearanceChanged = nextTheme !== theme;
     const updateTheme = () => {
       themePreference = nextPreference;
@@ -406,6 +410,11 @@
   };
   if (typeof systemThemeQuery.addEventListener === 'function') systemThemeQuery.addEventListener('change', followSystemTheme);
   else if (typeof systemThemeQuery.addListener === 'function') systemThemeQuery.addListener(followSystemTheme);
+  window.addEventListener('focus', followSystemTheme);
+  window.addEventListener('pageshow', followSystemTheme);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) followSystemTheme();
+  });
   window.addEventListener('storage', event => {
     if (event.key === themeStorageKey) applyThemePreference(event.newValue || 'system', false, true);
   });

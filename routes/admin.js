@@ -82,6 +82,20 @@ const bulkImageUpload = (req, res, next) => upload.any()(req, res, err => {
 
 router.get('/admin/department-admins', (req, res) => {
   const rows = db.prepare("SELECT id,department,email FROM users WHERE role='admin' AND admin_scope='department' ORDER BY department COLLATE NOCASE").all();
+  const borrowerCounts = db.prepare(`SELECT d.department, COUNT(DISTINCT u.id) AS borrower_count
+    FROM (
+      SELECT name AS department FROM departments
+      UNION SELECT DISTINCT department FROM users
+        WHERE department IS NOT NULL AND trim(department) <> ''
+          AND (role='borrower' OR (role='admin' AND admin_scope='department'))
+    ) d
+    LEFT JOIN users u ON u.department=d.department COLLATE NOCASE AND u.role='borrower'
+      AND EXISTS (SELECT 1 FROM borrow_requests r WHERE r.user_id=u.id AND r.status IN ('approved','returned'))
+    GROUP BY d.department ORDER BY d.department COLLATE NOCASE`).all();
+  const borrowerStats = `<section class="department-borrower-stats" aria-labelledby="department-borrower-stats-title">
+      <h2 id="department-borrower-stats-title">Borrowers by department</h2>
+      <div class="department-borrower-grid">${borrowerCounts.map(row => `<article class="department-borrower-card"><span>${esc(row.department)}</span><strong>${row.borrower_count}</strong></article>`).join('')}</div>
+    </section>`;
   const createDialog = `<dialog class="department-admin-dialog" data-department-admin-dialog aria-labelledby="department-admin-dialog-title">
     <form class="password-dialog-content" method="post" action="/admin/department-admins">
       <div class="password-dialog-heading"><div><span class="catalog-kicker">DEPARTMENT ACCESS</span><h2 id="department-admin-dialog-title">Create department account</h2></div><button class="password-dialog-close" type="button" data-close-department-admin-dialog aria-label="Close">×</button></div>
@@ -97,6 +111,7 @@ router.get('/admin/department-admins', (req, res) => {
   </dialog>`;
   const body = `<div class="admin-stock-heading"><div><span class="catalog-kicker">DEPARTMENT ACCESS</span><h1>Department accounts</h1></div><span class="catalog-count">${rows.length} accounts</span></div>
     <p class="muted">Create department logins using any college name. Department admins can manage only their assigned college’s equipment, requests, and borrower chats.</p>
+    ${borrowerStats}
     <section class="card department-admin-create-card"><div><h2>Create department admin account</h2><p class="field-note">Open the form in a popup to create a new department account.</p></div><button type="button" data-open-department-admin-dialog>Create department account</button></section>
     <h2>Account status</h2><table><thead><tr><th>College</th><th>Admin email</th><th>Status</th><th>Security</th></tr></thead><tbody>${rows.length ? rows.map(row => `<tr><td>${esc(row.department)}</td><td>${esc(row.email)}</td><td>Account created</td><td><form class="department-password-reset-request" method="post" action="/admin/department-admins/${row.id}/reset-password"><button class="department-password-reset-button" type="submit">Reset password</button></form></td></tr>`).join('') : '<tr><td colspan="4" class="muted">No department accounts have been created yet.</td></tr>'}</tbody></table>${createDialog}`;
   res.send(req.app.locals.page(req, 'Department accounts', body));
@@ -304,7 +319,7 @@ router.get('/admin/equipment', (req, res) => {
     <label>Name<input name="item_${e.id}_name" required value="${esc(e.name)}"></label><label>Category${equipmentDropdown(`item_${e.id}_category`, 'Category', e.category, categoryChoices, `item-${e.id}-category-options`, true)}</label>
     <label>Total copies<input type="number" name="item_${e.id}_quantity" min="0" required value="${esc(e.quantity)}"><small>${e.available_now} available today</small></label><label>Condition${equipmentDropdown(`item_${e.id}_condition`, 'Condition', e.condition, equipmentConditions, `item-${e.id}-condition-options`)}</label>
     <label>Department<input value="${esc(e.department)}" disabled></label><label class="image-upload-field">Replace image<input type="file" name="item_${e.id}_image" accept="image/jpeg,image/png,image/gif,image/webp"><small>Leave empty to keep the current image.</small></label>
-    <label>Image URL<input name="item_${e.id}_image_url" value="${esc(e.image_url)}"></label></div><button class="link admin-delete-button" type="submit" formmethod="post" formaction="/admin/equipment/${e.id}/delete"><svg class="archive-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v13H3z"/><path d="M3 7l2-3h5l2 3h7l2 1"/><path d="M8 12h8M8 15.5h8"/></svg><span>Archive item</span></button></div></article>`).join('');
+    <label>Image URL<input name="item_${e.id}_image_url" value="${esc(e.image_url)}"></label></div><button class="link admin-delete-button" type="submit" formmethod="post" formaction="/admin/equipment/${e.id}/delete">Archive item</button></div></article>`).join('');
   const deptLabel = dept || 'All departments';
   const searchForm = !systemAdmin ? `<form class="admin-stock-search" method="get" action="/admin/equipment" role="search"><label class="sr-only" for="admin-equipment-search">Search equipment</label><input id="admin-equipment-search" data-equipment-search name="q" type="search" placeholder="Search equipment…" value="${esc(q)}"><kbd aria-hidden="true">/</kbd>${category ? `<input type="hidden" name="category" value="${esc(category)}">` : ''}${condition ? `<input type="hidden" name="condition" value="${esc(condition)}">` : ''}${availability ? `<input type="hidden" name="availability" value="${esc(availability)}">` : ''}</form>` : '';
   const body = `<div class="admin-stock-heading"><div><span class="catalog-kicker">${esc(deptLabel)}</span><h1>Manage stock</h1></div><span class="catalog-count">${rows.length} ${rows.length === 1 ? 'item' : 'items'}</span></div>
