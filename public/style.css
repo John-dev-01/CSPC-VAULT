@@ -4316,3 +4316,68 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 :root[data-theme="light"] .logout-confirmation-actions .logout-confirmation-confirm:focus-visible {
   box-shadow: 0 0 12px rgba(0, 0, 0, .98), 0 0 30px rgba(0, 0, 0, .78), 0 0 54px rgba(0, 0, 0, .48) !important;
 }
+
+
+/* Final chat theme treatment: send button and selected borrower accent only. */
+.chat-composer-footer button[data-chat-send]:not(:disabled) {
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease,
+              box-shadow .28s ease, text-shadow .2s ease;
+}
+:root:not([data-theme="light"]) .chat-composer-footer button[data-chat-send]:not(:disabled),
+:root:not([data-theme="light"]) .chat-composer-footer button[data-chat-send]:not(:disabled):hover,
+:root:not([data-theme="light"]) .chat-composer-footer button[data-chat-send]:not(:disabled):focus-visible {
+  color: #000000 !important;
+  background: #FFFFFF !important;
+  border-color: #FFFFFF !important;
+  filter: none !important;
+}
+:root:not([data-theme="light"]) .chat-composer-footer button[data-chat-send]:not(:disabled) {
+  box-shadow: 0 0 8px rgba(255, 255, 255, .52), 0 0 20px rgba(255, 255, 255, .26) !important;
+  text-shadow: none !important;
+}
+:root:not([data-theme="light"]) .chat-composer-footer button[data-chat-send]:not(:disabled):hover,
+:root:not([data-theme="light"]) .chat-composer-footer button[data-chat-send]:not(:disabled):focus-visible {
+  box-shadow: 0 0 13px rgba(255, 255, 255, .98), 0 0 30px rgba(255, 255, 255, .72), 0 0 48px rgba(255, 255, 255, .42) !important;
+}
+:root[data-theme="light"] .chat-composer-footer button[data-chat-send]:not(:disabled),
+:root[data-theme="light"] .chat-composer-footer button[data-chat-send]:not(:disabled):hover,
+:root[data-theme="light"] .chat-composer-footer button[data-chat-send]:not(:disabled):focus-visible {
+  color: #FFFFFF !important;
+  background: #000000 !important;
+  border-color: #000000 !important;
+  filter: none !important;
+}
+:root[data-theme="light"] .chat-composer-footer button[data-chat-send]:not(:disabled) {
+  box-shadow: 0 0 7px rgba(0, 0, 0, .42), 0 0 17px rgba(0, 0, 0, .2) !important;
+  text-shadow: none !important;
+}
+:root[data-theme="light"] .chat-composer-footer button[data-chat-send]:not(:disabled):hover,
+:root[data-theme="light"] .chat-composer-footer button[data-chat-send]:not(:disabled):focus-visible {
+  box-shadow: 0 0 12px rgba(0, 0, 0, .9), 0 0 28px rgba(0, 0, 0, .62), 0 0 46px rgba(0, 0, 0, .34) !important;
+}
+:root:not([data-theme="light"]) .chat-conversation.is-active {
+  border-left-color: #FFFFFF !important;
+}
+:root:not([data-theme="light"]) .chat-conversation.is-active::before {
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, .14) 0,
+    rgba(255, 255, 255, .34) 2px,
+    #FFFFFF 4px 6px,
+    rgba(255, 255, 255, .32) 6px,
+    rgba(255, 255, 255, .14) 12px,
+    transparent 22px) !important;
+  box-shadow: 0 0 8px rgba(255, 255, 255, .34), 0 0 16px rgba(255, 255, 255, .16) !important;
+}
+:root[data-theme="light"] .chat-conversation.is-active {
+  border-left-color: #000000 !important;
+}
+:root[data-theme="light"] .chat-conversation.is-active::before {
+  background: linear-gradient(90deg,
+    rgba(0, 0, 0, .12) 0,
+    rgba(0, 0, 0, .3) 2px,
+    #000000 4px 6px,
+    rgba(0, 0, 0, .28) 6px,
+    rgba(0, 0, 0, .12) 12px,
+    transparent 22px) !important;
+  box-shadow: 0 0 8px rgba(0, 0, 0, .28), 0 0 16px rgba(0, 0, 0, .13) !important;
+}

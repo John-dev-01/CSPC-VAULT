@@ -28,6 +28,7 @@
   const logoutDialog = document.querySelector('[data-logout-confirmation]');
   let pendingLogoutForm = null;
   let confirmedLogoutForm = null;
+  let logoutSubmitting = false;
   const cancelLogoutButtons = logoutDialog?.querySelectorAll('[data-cancel-logout]') || [];
   const confirmLogoutButton = logoutDialog?.querySelector('[data-confirm-logout]');
   cancelLogoutButtons.forEach(button => button.addEventListener('click', () => {
@@ -49,12 +50,18 @@
       return;
     }
     confirmedLogoutForm = form;
+    logoutSubmitting = true;
+    confirmLogoutButton.disabled = true;
     logoutDialog.close('confirm');
     form.requestSubmit();
   });
   document.addEventListener('submit', event => {
     const form = event.target.closest('form[action="/logout"]');
     if (!form) return;
+    if (logoutSubmitting && confirmedLogoutForm !== form) {
+      event.preventDefault();
+      return;
+    }
     if (logoutDialog && confirmedLogoutForm !== form) {
       event.preventDefault();
       pendingLogoutForm = form;
