@@ -85,7 +85,7 @@ async function sendPasswordResetLink(email, link) {
     description: 'Reset using this link within 20 minutes',
     subject: 'Reset your CSPC Equipment Desk password',
     text: `Open this link to choose a new password. The link expires in 20 minutes and works once. If you did not request a password reset, ignore this email.\n\n${link}`,
-    html: `<p>We received a request to reset your CSPC Equipment Desk password.</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#146c5b;color:#fff;text-decoration:none;border-radius:6px">Reset my password</a></p><p>This link expires in 20 minutes and can be used only once. If you did not request this, ignore this email.</p><p>If the button does not work, copy and paste this address into your browser:</p><p><a href="${link}">${link}</a></p>`,
+    html: `<p>We received a request to reset your CSPC Equipment Desk password.</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#000000;color:#ffffff;text-decoration:none;border-radius:6px">Reset my password</a></p><p>This link expires in 20 minutes and can be used only once. If you did not request this, ignore this email.</p><p>If the button does not work, copy and paste this address into your browser:</p><p><a href="${link}">${link}</a></p>`,
   });
 }
 

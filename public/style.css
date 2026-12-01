@@ -4383,6 +4383,15 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 }
 
 /* Mobile sign-in layout: use normal document flow so every control gets its own space. */
+.auth-body .flash-plain {
+  margin: 0 0 20px;
+  padding: 0;
+  color: #555555 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 @media (max-width: 700px) {
   html:has(body.auth-body) {
     height: auto;
@@ -4706,4 +4715,3 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
     transition: none !important;
   }
 }
-

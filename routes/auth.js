@@ -459,7 +459,7 @@ router.post('/reset-password', (req, res) => {
     db.prepare('DELETE FROM password_reset_tokens WHERE user_id = ? AND id <> ?').run(reset.user_id, reset.id);
   })();
   invalidateUserSessions(reset.user_id);
-  req.session.flash = { type: 'ok', msg: 'Password reset successfully. Sign in with your new password.' };
+  req.session.flash = { type: 'ok', plain: true, msg: 'Password reset successfully. Sign in with your new password.' };
   res.redirect('/login');
 });
 

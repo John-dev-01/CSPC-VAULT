@@ -40,7 +40,7 @@ function page(req, title, body, options = {}) {
     const badge = unreadCount ? `<span class="sidebar-notification-count" aria-label="${unreadCount} unread ${icon === 'messages' ? 'chat messages' : 'notifications'}">${unreadCount > 99 ? '99+' : unreadCount}</span>` : '';
     return `<a href="${href}" title="${label}" aria-label="${label}"${path === href ? ' class="active" aria-current="page"' : ''}>${ICONS[icon] || ''}<span>${label}</span>${badge}</a>`;
   };
-  const flashHtml = flash ? `<p class="flash ${flash.type}">${esc(flash.msg)}</p>` : '';
+  const flashHtml = flash ? `<p class="flash ${flash.type}${flash.plain ? ' flash-plain' : ''}">${esc(flash.msg)}</p>` : '';
   const csrfToken = req.csrfToken ? req.csrfToken() : '';
   const safeBody = String(body).replace(/<form\b([^>]*\bmethod\s*=\s*([\"'])post\2[^>]*)>/gi, match => `${match}<input type=\"hidden\" name=\"_csrf\" value=\"${esc(csrfToken)}\">`);
   const authFlashInsidePanel = Boolean(flash && !u && ['/login', '/register'].includes(path) && safeBody.includes('<div class="auth-form-main">'));
