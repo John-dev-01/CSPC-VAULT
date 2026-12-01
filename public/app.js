@@ -17,6 +17,23 @@
     search.focus();
     search.select();
   });
+  const focusShortcutSearch = shortcut => {
+    const search = shortcut.closest('form')?.querySelector('[data-equipment-search]');
+    if (!search) return false;
+    search.focus();
+    search.select();
+    return true;
+  };
+  document.addEventListener('click', event => {
+    const shortcut = event.target.closest('[data-search-shortcut]');
+    if (!shortcut || !focusShortcutSearch(shortcut)) return;
+    event.preventDefault();
+  });
+  document.addEventListener('keydown', event => {
+    const shortcut = event.target.closest('[data-search-shortcut]');
+    if (!shortcut || !['Enter', ' '].includes(event.key)) return;
+    if (focusShortcutSearch(shortcut)) event.preventDefault();
+  });
   let themePreference = ['system', 'light', 'dark'].includes(root.dataset.themePreference) ? root.dataset.themePreference : 'system';
   const themeStorageKey = root.dataset.themeStorageKey || 'cspc-theme:guest';
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
