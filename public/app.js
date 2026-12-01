@@ -443,15 +443,27 @@
     if (event.key === themeStorageKey) applyThemePreference(event.newValue || 'system', false, true);
   });
   const sidebarButtons = document.querySelectorAll('[data-sidebar-toggle]');
+  const sidebarBackdrop = document.querySelector('[data-sidebar-backdrop]');
+  const sidebarMobileQuery = window.matchMedia('(max-width: 768px)');
+  let sidebarWasMobile = false;
   const updateSidebarButtons = () => {
     const hidden = root.dataset.sidebar === 'hidden';
     sidebarButtons.forEach(button => {
       const label = hidden ? 'Show sidebar' : 'Hide sidebar';
       button.setAttribute('aria-label', label);
-      button.setAttribute('title', label);
+      button.setAttribute('title', 'Toggle sidebar (Ctrl + Shift + S)');
+      button.setAttribute('data-sidebar-tooltip', 'Toggle sidebar (Ctrl + Shift + S)');
       button.setAttribute('aria-expanded', String(!hidden));
     });
   };
+  const syncSidebarViewport = () => {
+    const isMobile = sidebarMobileQuery.matches;
+    if (isMobile && !sidebarWasMobile) root.dataset.sidebar = 'hidden';
+    else if (!isMobile && sidebarWasMobile) delete root.dataset.sidebar;
+    sidebarWasMobile = isMobile;
+    updateSidebarButtons();
+  };
+  syncSidebarViewport();
   updateSidebarButtons();
   const sidebarNav = document.querySelector('.sidebar-portal > .sidebar nav');
   let sidebarIndicator;
@@ -492,6 +504,7 @@
   document.querySelector('.sidebar nav')?.addEventListener('click', event => {
     const link = event.target.closest('a[href]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
+    closeSidebar();
     const destination = new URL(link.href, window.location.href);
     if (destination.origin !== window.location.origin || destination.pathname === window.location.pathname && destination.search === window.location.search) return;
     if (sidebarNavigationPending) { event.preventDefault(); return; }
@@ -514,13 +527,32 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.setTimeout(() => { window.location.assign(destination.href); }, reducedMotion ? 0 : 370);
   });
-  sidebarButtons.forEach(button => button.addEventListener('click', () => {
+  const toggleSidebar = () => {
     if (root.dataset.sidebar === 'hidden') delete root.dataset.sidebar;
     else root.dataset.sidebar = 'hidden';
     try { localStorage.setItem('cspc-sidebar', root.dataset.sidebar || 'visible'); } catch (error) { /* Keep the panel toggle available without storage. */ }
     updateSidebarButtons();
     window.requestAnimationFrame(() => placeSidebarIndicator(sidebarNav?.querySelector('a.active'), true));
-  }));
+  };
+  const closeSidebar = () => {
+    if (!sidebarMobileQuery.matches || root.dataset.sidebar === 'hidden') return;
+    root.dataset.sidebar = 'hidden';
+    updateSidebarButtons();
+  };
+  sidebarButtons.forEach(button => button.addEventListener('click', toggleSidebar));
+  sidebarBackdrop?.addEventListener('click', closeSidebar);
+  if (typeof sidebarMobileQuery.addEventListener === 'function') sidebarMobileQuery.addEventListener('change', syncSidebarViewport);
+  else if (typeof sidebarMobileQuery.addListener === 'function') sidebarMobileQuery.addListener(syncSidebarViewport);
+  window.addEventListener('resize', syncSidebarViewport, { passive: true });
+  document.addEventListener('keydown', event => {
+    if ((!event.ctrlKey && !event.metaKey) || !event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]'))) return;
+    if (!sidebarButtons.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleSidebar();
+  });
   // Resizable control panel: pointer drag plus keyboard arrows; the collapsed rail remains unchanged.
   const sidebar = document.querySelector('.app.sidebar-portal > .sidebar');
   if (sidebar && window.matchMedia('(min-width: 701px)').matches) {
