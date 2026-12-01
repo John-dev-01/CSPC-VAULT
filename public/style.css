@@ -4384,7 +4384,8 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
 
 
-/* Borrower Equipment search: match the Manage Stock top-right search treatment. */
+
+/* Borrower Equipment heading: item count above the Manage Stock-style search. */
 .borrower-equipment-heading-meta {
   display: flex;
   min-width: 240px;
