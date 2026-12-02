@@ -1248,4 +1248,227 @@
     updateAvailability();
   });
 
+  const aiDialog = document.querySelector('[data-ai-dialog]');
+  const aiForm = aiDialog?.querySelector('[data-ai-form]');
+  const aiQuestion = aiDialog?.querySelector('#ai-question');
+  const aiPromptPanel = aiDialog?.querySelector('[data-ai-prompt-panel]');
+  const aiPrompt = aiDialog?.querySelector('[data-ai-prompt]');
+  const aiUserMessage = aiDialog?.querySelector('[data-ai-user-message]');
+  const aiStatus = aiDialog?.querySelector('[data-ai-status]');
+  const aiStatusLabel = aiDialog?.querySelector('[data-ai-status-label]');
+  const aiResponse = aiDialog?.querySelector('[data-ai-response]');
+  const aiCursor = aiDialog?.querySelector('[data-ai-cursor]');
+  const aiTypingLine = aiDialog?.querySelector('[data-ai-typing-line]');
+  const aiTypedText = aiDialog?.querySelector('[data-ai-typed-text]');
+  let aiMode = 'ask';
+  let aiHistory = [];
+  let aiRequestPending = false;
+  let aiAnalyzingTimer = null;
+  let aiFadeTimer = null;
+  const wait = ms => new Promise(resolve => window.setTimeout(resolve, ms));
+  const fadeOut = element => {
+    if (!element || element.hidden) return Promise.resolve();
+    element.classList.add('is-fading-out');
+    return new Promise(resolve => {
+      window.setTimeout(() => {
+        element.hidden = true;
+        element.classList.remove('is-fading-out');
+        resolve();
+      }, 220);
+    });
+  };
+  const showElement = element => {
+    if (!element) return;
+    element.hidden = false;
+    element.classList.remove('is-fading-out');
+    element.classList.add('is-fading-in');
+    window.setTimeout(() => element.classList.remove('is-fading-in'), 220);
+  };
+  const restoreAiPrompt = (clearInput, animateResponse = false) => {
+    if (aiFadeTimer) window.clearTimeout(aiFadeTimer);
+    aiFadeTimer = null;
+    aiPromptPanel?.classList.remove('is-submitted', 'is-fading-out');
+    if (aiTypingLine) aiTypingLine.hidden = false;
+    if (aiCursor) aiCursor.hidden = false;
+    if (clearInput && aiQuestion) aiQuestion.value = '';
+    if (aiTypedText) aiTypedText.textContent = aiQuestion?.value || '';
+    if (aiUserMessage) { aiUserMessage.hidden = true; aiUserMessage.classList.remove('is-fading-out'); }
+    if (aiStatus) { aiStatus.hidden = true; aiStatus.classList.remove('is-fading-out', 'is-thinking'); }
+    if (aiResponse) {
+      const responseWasVisible = !aiResponse.hidden;
+      if (animateResponse && responseWasVisible) {
+        aiResponse.classList.add('is-fading-out');
+        window.setTimeout(() => { aiResponse.hidden = true; aiResponse.textContent = ''; aiResponse.classList.remove('is-fading-out'); }, 220);
+      } else {
+        aiResponse.hidden = true;
+        aiResponse.textContent = '';
+        aiResponse.classList.remove('is-fading-out', 'is-fading-in');
+      }
+    }
+  };
+  const setThinkingLabel = analyzing => {
+    if (!aiStatusLabel) return;
+    aiStatusLabel.innerHTML = analyzing
+      ? 'analyzing<span class="ai-thinking-word-ellipsis">…</span>'
+      : '<i>t</i><i>h</i><i>i</i><i>n</i><i>k</i><i>i</i><i>n</i><i>g</i><b>…</b>';
+    aiStatusLabel.classList.toggle('is-analyzing', analyzing);
+  };
+  const openAiAssistant = () => {
+    if (!aiDialog) return;
+    if (!aiDialog.open) aiHistory = [];
+    aiMode = 'ask';
+    if (aiPrompt) aiPrompt.textContent = 'what do you want to ask?';
+    restoreAiPrompt(true);
+    if (!aiDialog.open) aiDialog.showModal();
+    window.setTimeout(() => aiQuestion?.focus(), 0);
+  };
+  aiQuestion?.addEventListener('input', () => {
+    if (!aiResponse?.hidden) restoreAiPrompt(false, true);
+    if (aiTypedText) aiTypedText.textContent = aiQuestion.value;
+  });
+  document.addEventListener('click', event => {
+    const shortcut = event.target.closest('[data-ai-mode]');
+    if (shortcut) {
+      openAiAssistant();
+      return;
+    }
+    if (event.target.closest('[data-ai-close]') || event.target === aiDialog) {
+      if (aiDialog?.open) aiDialog.close('cancel');
+    }
+  });
+  aiDialog?.addEventListener('cancel', event => { event.preventDefault(); aiDialog.close('cancel'); });
+  aiForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (aiRequestPending) return;
+    const question = aiQuestion?.value.trim() || '';
+    if (!question) {
+      if (aiResponse && !aiResponse.hidden) restoreAiPrompt(true);
+      aiQuestion?.focus();
+      return;
+    }
+    aiRequestPending = true;
+    if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
+    aiPromptPanel?.classList.add('is-submitted');
+    if (aiTypingLine) aiTypingLine.hidden = true;
+    if (aiCursor) aiCursor.hidden = true;
+    if (aiUserMessage) { aiUserMessage.textContent = question; showElement(aiUserMessage); }
+    setThinkingLabel(false);
+    if (aiStatus) { aiStatus.hidden = false; aiStatus.classList.add('is-thinking'); }
+    aiAnalyzingTimer = window.setTimeout(() => {
+      if (aiRequestPending) {
+        setThinkingLabel(true);
+        window.setTimeout(() => { if (aiRequestPending) setThinkingLabel(false); }, 850);
+      }
+    }, 1500);
+    const startedAt = Date.now();
+    const minimumLoading = wait(1000);
+    const requestHistory = aiHistory.slice(-8);
+    try {
+      const response = await fetch('/api/ask', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) },
+        body: JSON.stringify({ question, mode: aiMode, history: requestHistory }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The assistant could not answer right now.');
+      await Promise.all([minimumLoading, wait(Math.max(0, 1000 - (Date.now() - startedAt)))]);
+      if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
+      await Promise.all([fadeOut(aiUserMessage), fadeOut(aiStatus)]);
+      const answer = result.answer || 'No answer was returned.';
+      aiHistory = [...requestHistory, { role: 'user', text: question }, { role: 'assistant', text: answer }].slice(-8);
+      if (aiQuestion) aiQuestion.value = '';
+      if (aiResponse) {
+        aiResponse.textContent = '';
+        showElement(aiResponse);
+        [...answer].forEach((character, index) => window.setTimeout(() => { aiResponse.textContent += character; }, index * 16));
+      }
+    } catch (error) {
+      await minimumLoading;
+      if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
+      await Promise.all([fadeOut(aiUserMessage), fadeOut(aiStatus)]);
+      if (aiQuestion) aiQuestion.value = '';
+      if (aiResponse) { aiResponse.textContent = error.message; showElement(aiResponse); }
+    } finally {
+      aiRequestPending = false;
+      if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
+      aiAnalyzingTimer = null;
+      aiStatus?.classList.remove('is-thinking');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      openAiAssistant();
+      return;
+    }
+    if (event.key === 'Escape' && aiDialog?.open) {
+      event.preventDefault();
+      aiDialog.close('cancel');
+    }
+  });
+
+  const soundStorageKey = 'cspc-sidebar-sound';
+  let soundEnabled = localStorage.getItem(soundStorageKey) !== 'off';
+  let audioContext = null;
+  let lastHoverSound = 0;
+  const soundToggle = document.querySelector('[data-sound-toggle]');
+  const soundOnIcon = '<path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/>';
+  const soundOffIcon = '<path d="m4 10 5 5h4V6L9 10H4Z"/><path d="m17 9 4 6m0-6-4 6"/>';
+  const updateSoundButton = () => {
+    if (!soundToggle) return;
+    soundToggle.dataset.sound = soundEnabled ? 'on' : 'off';
+    soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+    soundToggle.setAttribute('aria-label', soundEnabled ? 'Mute sounds' : 'Unmute sounds');
+    soundToggle.setAttribute('title', soundEnabled ? 'Mute sounds' : 'Unmute sounds');
+    const icon = soundToggle.querySelector('[data-sound-icon]');
+    if (icon) icon.innerHTML = soundEnabled ? soundOnIcon : soundOffIcon;
+  };
+  const initAudio = () => {
+    if (!audioContext) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioContext = new AudioContext();
+    }
+    if (audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
+  };
+  const playUiSound = kind => {
+    if (!soundEnabled || !audioContext) return;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(kind === 'click' ? 440 : 720, audioContext.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(kind === 'click' ? 330 : 600, audioContext.currentTime + .07);
+    gain.gain.setValueAtTime(.0001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(kind === 'click' ? .035 : .018, audioContext.currentTime + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, audioContext.currentTime + (kind === 'click' ? .1 : .055));
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + (kind === 'click' ? .11 : .065));
+  };
+  updateSoundButton();
+  const interactiveSelector = 'a, button, input, select, textarea, summary, [role="button"], [role="tab"], [data-clickable]';
+  const interactiveTarget = target => target?.closest?.(interactiveSelector);
+  document.addEventListener('pointerover', event => {
+    const control = interactiveTarget(event.target);
+    if (!control || control.disabled || control.getAttribute('aria-disabled') === 'true') return;
+    if (event.relatedTarget && control.contains(event.relatedTarget)) return;
+    const now = Date.now();
+    if (now - lastHoverSound < 110) return;
+    lastHoverSound = now;
+    initAudio();
+    playUiSound('hover');
+  }, { passive: true });
+  document.addEventListener('click', event => {
+    const control = interactiveTarget(event.target);
+    if (!control || control.disabled || control.getAttribute('aria-disabled') === 'true') return;
+    initAudio();
+    if (control.matches('[data-sound-toggle]')) {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(soundStorageKey, soundEnabled ? 'on' : 'off');
+      updateSoundButton();
+    }
+    playUiSound('click');
+  });
+  document.addEventListener('keydown', () => initAudio(), { once: true, capture: true });
+
 })();

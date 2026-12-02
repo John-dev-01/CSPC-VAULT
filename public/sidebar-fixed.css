@@ -1,0 +1,263 @@
+/* Fixed desktop sidebar and matching content column. */
+html, body { overflow-x: hidden; }
+
+@media (min-width: 769px) {
+  .app.sidebar-portal { min-height: 100dvh; }
+  .app.sidebar-portal > .sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 900; display: flex; flex-direction: column;
+    width: var(--sidebar-width, 224px); height: 100vh; height: 100dvh; max-height: 100dvh;
+    flex: 0 0 var(--sidebar-width, 224px); overflow: hidden;
+  }
+  .app.sidebar-portal > .sidebar > nav { flex: 0 0 auto; }
+  .app.sidebar-portal > .content {
+    width: calc(100% - var(--sidebar-width, 224px)); min-width: 0; height: 100vh; height: 100dvh;
+    margin-left: var(--sidebar-width, 224px); overflow-x: hidden; overflow-y: auto;
+  }
+  html[data-sidebar="hidden"] .app.sidebar-portal > .sidebar { width: 58px; flex-basis: 58px; }
+  html[data-sidebar="hidden"] .app.sidebar-portal > .content { width: calc(100% - 58px); margin-left: 58px; }
+  .app.sidebar-portal > .sidebar nav a { min-height: clamp(38px, 5.2vh, 48px); font-size: clamp(12.5px, .9vw, 14px); }
+  .app.sidebar-portal > .sidebar .sidebar-ai-shortcut { min-height: clamp(38px, 5vh, 46px); font-size: clamp(12px, .86vw, 13.5px); }
+  .app.sidebar-portal > .sidebar .sidebar-bottom { flex: 0 0 auto; }
+}
+
+@media (max-width: 768px) {
+  .app.sidebar-portal > .sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 1002; width: min(86vw, 320px);
+    height: 100vh; height: 100dvh; max-height: 100dvh; flex: 0 0 auto; overflow: hidden;
+  }
+  .app.sidebar-portal > .content,
+  html[data-sidebar="hidden"] .app.sidebar-portal > .content {
+    width: 100%; min-width: 0; height: auto; margin-left: 0; overflow-x: hidden; overflow-y: visible;
+  }
+}
+
+/* The theme switcher and sound control remain separate controls. */
+.sidebar-appearance-controls { display: flex; align-items: center; gap: 8px; }
+.sidebar-appearance-controls .theme-switcher { flex: 1 1 auto; min-width: 0; }
+.sound-toggle { display: inline-grid !important; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; }
+html[data-sidebar="hidden"] .sidebar-appearance-controls { width: 40px; }
+html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { display: none; }
+
+/* Fluid full-screen AI overlay. */
+.ai-assistant-dialog {
+  opacity: 0; transform: translateY(14px) scale(.985);
+  transition: opacity .35s ease-out, transform .35s ease-out, display .35s allow-discrete, overlay .35s allow-discrete;
+}
+.ai-assistant-dialog[open] { opacity: 1; transform: translateY(0) scale(1); }
+.ai-assistant-dialog::backdrop { opacity: 0; transition: opacity .35s ease-out; }
+.ai-assistant-dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  .ai-assistant-dialog[open] { opacity: 0; transform: translateY(14px) scale(.985); }
+  .ai-assistant-dialog[open]::backdrop { opacity: 0; }
+}
+.ai-assistant-close {
+  position: absolute !important; top: 28px !important; right: auto !important; left: 0 !important;
+  width: auto !important; min-height: 34px; padding: 6px 10px !important; color: var(--ink) !important;
+  background: transparent !important; border: 0 !important; font: 12px var(--mono) !important; letter-spacing: .04em;
+}
+.ai-assistant-close:hover, .ai-assistant-close:focus-visible { color: var(--ink) !important; background: transparent !important; box-shadow: none !important; }
+.ai-assistant-content input {
+  width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important;
+  color: transparent !important; background: transparent !important; border: 0 !important; outline: 0 !important;
+  caret-color: var(--ink); opacity: .02;
+}
+.ai-assistant-content input:focus { border: 0 !important; box-shadow: none !important; }
+.ai-assistant-cursor { display: block; height: 1.1em; color: var(--ink); font: 400 clamp(22px, 3vw, 42px)/1 var(--mono); animation: ai-cursor-blink 1s steps(2, end) infinite; }
+.ai-assistant-hint { margin-top: 20px !important; }
+.ai-assistant-answer { margin-top: 42px !important; }
+.ai-assistant-user-message {
+  width: fit-content; max-width: min(80%, 560px); margin: 0 0 22px auto; padding: 8px 13px;
+  color: var(--ink); background: color-mix(in srgb, var(--surface-2) 86%, transparent);
+  border: 1px solid var(--line); border-radius: 16px; font: 12px/1.45 var(--mono); white-space: pre-wrap;
+}
+.ai-assistant-status { display: flex; min-height: 30px; align-items: center; gap: 10px; color: var(--muted); font: 14px var(--mono); }
+.ai-thinking-dots { display: grid; width: 18px; height: 18px; grid-template-columns: repeat(2, 5px); grid-template-rows: repeat(2, 5px); gap: 3px; }
+.ai-thinking-dots i { display: block; width: 5px; height: 5px; background: currentColor; border-radius: 50%; animation: ai-dot-pulse 1s ease-in-out infinite; }
+.ai-thinking-dots i:nth-child(2) { animation-delay: .12s; }
+.ai-thinking-dots i:nth-child(3) { animation-delay: .24s; }
+.ai-thinking-dots i:nth-child(4) { animation-delay: .36s; }
+.ai-thinking-word { display: inline-flex; align-items: baseline; }
+.ai-thinking-word i { font-style: normal; animation: ai-letter-pulse 1.2s ease-in-out infinite; }
+.ai-thinking-word i:nth-child(2) { animation-delay: .08s; }
+.ai-thinking-word i:nth-child(3) { animation-delay: .16s; }
+.ai-thinking-word i:nth-child(4) { animation-delay: .24s; }
+.ai-thinking-word i:nth-child(5) { animation-delay: .32s; }
+.ai-thinking-word i:nth-child(6) { animation-delay: .40s; }
+.ai-thinking-word i:nth-child(7) { animation-delay: .48s; }
+.ai-thinking-word i:nth-child(8) { animation-delay: .56s; }
+.ai-thinking-word b { font-weight: 400; animation: ai-ellipsis 1.1s steps(4, end) infinite; }
+.ai-assistant-response { padding: 0 !important; color: var(--ink) !important; background: transparent !important; border: 0 !important; font: 400 clamp(22px, 3vw, 42px)/1.2 var(--mono) !important; }
+@keyframes ai-cursor-blink { 50% { opacity: 0; } }
+@keyframes ai-dot-pulse { 0%, 100% { transform: scale(.55); opacity: .35; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes ai-letter-pulse { 0%, 35%, 100% { opacity: .45; } 18% { opacity: 1; } }
+@keyframes ai-ellipsis { 0% { width: .2em; } 33% { width: .55em; } 66% { width: .9em; } 100% { width: 1.2em; } }
+@media (max-width: 768px) {
+  .ai-assistant-content { width: calc(100vw - 38px) !important; }
+  .ai-assistant-close { top: 18px !important; left: 0 !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-assistant-dialog, .ai-assistant-dialog::backdrop { transition: none; }
+  .ai-assistant-cursor, .ai-thinking-dots i, .ai-thinking-word i, .ai-thinking-word b { animation: none; }
+}
+
+/* Keep navigation and AI shortcuts in the fixed top section. Page-specific filters never push them. */
+@media (min-width: 769px) {
+  .app.sidebar-portal > .sidebar > nav,
+  .app.sidebar-portal > .sidebar > .sidebar-ai-shortcuts { flex: 0 0 auto; }
+  .app.sidebar-portal > .sidebar > .sidebar-ai-shortcuts { order: 0; margin-top: 9px; }
+  .app.sidebar-portal > .sidebar > .sidebar-controls { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+}
+
+/* Real caret: thin vertical line that follows the mirrored text as the user types. */
+.ai-assistant-typing-line {
+  display: flex; min-height: 1.1em; align-items: baseline; color: var(--ink);
+  font: 400 clamp(18px, 2vw, 26px)/1.4 var(--mono); white-space: pre-wrap; word-break: break-word;
+}
+.ai-assistant-cursor {
+  display: inline-block; width: 2px; height: 1em; margin-left: 2px; flex: 0 0 2px; align-self: baseline;
+  color: var(--ink); background: currentColor; animation: ai-caret-blink .9s ease-in-out infinite;
+}
+@keyframes ai-caret-blink { 0%, 45% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ai-assistant-cursor { animation: none; opacity: 1; } }
+
+/* The sound control always contains exactly one centered SVG icon. */
+.sound-toggle { position: relative; align-items: center; justify-content: center; }
+.sound-toggle > svg[data-sound-icon] { display: block !important; width: 16px; height: 16px; }
+
+/* Chatbot state transitions: prompt disappears before loading, and loading fades before the answer. */
+.ai-assistant-prompt { transition: opacity .22s ease, transform .22s ease; }
+.ai-assistant-prompt.is-submitted { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.ai-assistant-user-message, .ai-assistant-status, .ai-assistant-response { transition: opacity .22s ease, transform .22s ease; }
+.ai-assistant-user-message.is-fading-out, .ai-assistant-status.is-fading-out, .ai-assistant-response.is-fading-out { opacity: 0; transform: translateY(6px); }
+.ai-assistant-user-message.is-fading-in, .ai-assistant-status.is-fading-in, .ai-assistant-response.is-fading-in { animation: ai-state-fade-in .22s ease both; }
+.ai-assistant-user-message { position: relative; margin-left: 0; margin-right: auto; }
+.ai-assistant-user-message::before { position: absolute; bottom: 6px; left: -5px; width: 8px; height: 8px; content: ""; background: var(--surface-2); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); transform: skewX(-28deg) rotate(14deg); }
+.ai-thinking-word-ellipsis { display: inline-block; margin-left: 1px; animation: ai-ellipsis-pulse 1s steps(4, end) infinite; }
+.ai-thinking-word.is-analyzing { opacity: .78; }
+@keyframes ai-state-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ai-ellipsis-pulse { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .25; } }
+
+/* One shared light-mode token set for existing glow-capable action buttons. */
+:root[data-theme="light"] {
+  --light-glow-button-bg: #4285f4;
+  --light-glow-button-border: #4285f4;
+  --light-glow-button-hover-border: #6ea0ff;
+  --light-glow-button-text: #ffffff;
+  --light-glow-button-shadow: 0 0 6px rgba(66, 133, 244, .8), 0 0 18px rgba(66, 133, 244, .45);
+  --light-glow-button-hover-shadow: 0 0 8px rgba(66, 133, 244, 1), 0 0 22px rgba(66, 133, 244, .7), 0 0 36px rgba(66, 133, 244, .4);
+}
+:root[data-theme="light"] .app :is(
+  .auth-card > button:not(.password-toggle):not(:disabled), .sidebar-filter-form > button:not(:disabled), .admin-items-actions > button:not(:disabled),
+  .admin-add-dialog .admin-item-form > button:not(:disabled), .department-admin-create-card > button:not(:disabled), .department-password-reset-button:not(:disabled),
+  .chat-composer-footer button[data-chat-send]:not(:disabled), .borrow-request-form > button:not(:disabled), .equipment-card .equipment-request,
+  .password-dialog-actions > button[type="submit"]:not(:disabled), .logout-confirmation-confirm:not(:disabled)
+) {
+  color: var(--light-glow-button-text) !important; background: var(--light-glow-button-bg) !important; border-color: var(--light-glow-button-border) !important;
+  box-shadow: var(--light-glow-button-shadow) !important; text-shadow: none !important;
+  transition: color .22s ease, background-color .22s ease, border-color .22s ease, box-shadow .22s ease, text-shadow .22s ease;
+}
+:root[data-theme="light"] .app :is(
+  .auth-card > button:not(.password-toggle):not(:disabled), .sidebar-filter-form > button:not(:disabled), .admin-items-actions > button:not(:disabled),
+  .admin-add-dialog .admin-item-form > button:not(:disabled), .department-admin-create-card > button:not(:disabled), .department-password-reset-button:not(:disabled),
+  .chat-composer-footer button[data-chat-send]:not(:disabled), .borrow-request-form > button:not(:disabled), .equipment-card .equipment-request,
+  .password-dialog-actions > button[type="submit"]:not(:disabled), .logout-confirmation-confirm:not(:disabled)
+):is(:hover, :focus-visible) {
+  color: var(--light-glow-button-text) !important; background: var(--light-glow-button-bg) !important; border-color: var(--light-glow-button-hover-border) !important;
+  box-shadow: var(--light-glow-button-hover-shadow) !important; text-shadow: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-assistant-prompt, .ai-assistant-user-message, .ai-assistant-status, .ai-assistant-response,
+  :root[data-theme="light"] :is(.auth-card > button, .sidebar-filter-form > button, .admin-items-actions > button, .admin-add-dialog .admin-item-form > button, .department-admin-create-card > button, .department-password-reset-button, .chat-composer-footer button[data-chat-send], .borrow-request-form > button, .equipment-card .equipment-request, .password-dialog-actions > button[type="submit"], .logout-confirmation-confirm) { transition: none; }
+  .ai-thinking-word-ellipsis { animation: none; }
+}
+:root[data-theme="light"] .logout-confirmation-dialog .logout-confirmation-confirm:not(:disabled),
+:root[data-theme="light"] .reset-password-confirmation-dialog .logout-confirmation-confirm:not(:disabled) { color: var(--light-glow-button-text) !important; background: var(--light-glow-button-bg) !important; border-color: var(--light-glow-button-border) !important; box-shadow: var(--light-glow-button-shadow) !important; }
+:root[data-theme="light"] .logout-confirmation-dialog .logout-confirmation-confirm:not(:disabled):is(:hover, :focus-visible),
+:root[data-theme="light"] .reset-password-confirmation-dialog .logout-confirmation-confirm:not(:disabled):is(:hover, :focus-visible) { color: var(--light-glow-button-text) !important; background: var(--light-glow-button-bg) !important; border-color: var(--light-glow-button-hover-border) !important; box-shadow: var(--light-glow-button-hover-shadow) !important; }
+
+/* Restore the previous compact chatbot presentation. */
+.ai-assistant-close { position: absolute !important; top: 28px !important; left: 0 !important; right: auto !important; }
+.ai-assistant-question { max-width: 100%; font-size: clamp(24px, 4vw, 52px) !important; line-height: 1.1 !important; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.ai-assistant-typing-line { font-size: clamp(18px, 2vw, 26px) !important; line-height: 1.4 !important; }
+
+/* In light mode, keep the native file field neutral and style only its picker button. */
+:root[data-theme="light"] input[type="file"] {
+  color: var(--ink) !important;
+  background: var(--bg) !important;
+  border-color: var(--line) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+:root[data-theme="light"] input[type="file"]:is(:hover, :focus, :focus-visible) {
+  color: var(--ink) !important;
+  background: var(--bg) !important;
+  border-color: var(--line) !important;
+  box-shadow: none !important;
+}
+:root[data-theme="light"] input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 14px;
+  color: var(--light-glow-button-text) !important;
+  background: var(--light-glow-button-bg) !important;
+  border: 1px solid var(--light-glow-button-border) !important;
+  border-radius: 8px;
+  box-shadow: var(--light-glow-button-shadow) !important;
+  text-shadow: none !important;
+  transition: color .22s ease, background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+:root[data-theme="light"] input[type="file"]:is(:hover, :focus-visible)::file-selector-button {
+  color: var(--light-glow-button-text) !important;
+  background: var(--light-glow-button-bg) !important;
+  border-color: var(--light-glow-button-hover-border) !important;
+  box-shadow: var(--light-glow-button-hover-shadow) !important;
+}
+
+/* Selected borrower accent in both department-admin and borrower chat lists. */
+:root[data-theme="light"] .chat-conversation.is-active { border-left-color: #4285f4 !important; }
+:root[data-theme="light"] .chat-conversation.is-active::before {
+  background: linear-gradient(90deg, rgba(66, 133, 244, .14) 0, rgba(66, 133, 244, .34) 2px, #4285f4 4px 6px, rgba(66, 133, 244, .32) 6px, rgba(66, 133, 244, .14) 12px, transparent 22px) !important;
+  box-shadow: 0 0 8px rgba(66, 133, 244, .34), 0 0 16px rgba(66, 133, 244, .16) !important;
+}
+
+/* Do not let native hidden state be overridden by the status flex display rule. */
+.ai-assistant-status[hidden], .ai-assistant-user-message[hidden], .ai-assistant-response[hidden] { display: none !important; }
+
+
+/* Keep the restored chatbot design, but anchor Back to the viewport's far-left edge. */
+.ai-assistant-close {
+  position: fixed !important;
+  top: 28px !important;
+  left: 24px !important;
+  right: auto !important;
+  z-index: 2;
+}
+@media (max-width: 768px) {
+  .ai-assistant-close {
+    top: 18px !important;
+    left: 18px !important;
+  }
+}
+
+
+.ai-assistant-close {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 9px;
+}
+.ai-back-shortcut {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+}
+.ai-back-shortcut kbd {
+  display: inline-block;
+  min-width: 29px;
+  padding: 3px 6px;
+  color: currentColor;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: 10px/1 var(--mono);
+  letter-spacing: .04em;
+  text-align: center;
+}
