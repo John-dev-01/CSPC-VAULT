@@ -4550,6 +4550,27 @@ form :is(input, textarea) { -webkit-user-select: text; user-select: text; }
   }
 }
 
+/* Tablet authentication layout: keep the form comfortably usable before the desktop split becomes wide enough. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .auth-body .auth-shell {
+    display: block;
+    min-height: 100dvh;
+  }
+
+  .auth-body .auth-art-panel {
+    display: none;
+  }
+
+  .auth-body .auth-form-panel {
+    width: 100%;
+    min-width: 100%;
+    min-height: 100dvh;
+    overflow-y: auto;
+    padding: clamp(34px, 6vw, 72px) clamp(24px, 8vw, 96px);
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 /* Mobile navigation drawer: the desktop sidebar remains in the normal layout. */
 .mobile-portal-header,
 .mobile-sidebar-backdrop {

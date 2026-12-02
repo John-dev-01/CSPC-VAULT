@@ -1185,6 +1185,7 @@
           <button>${switchingToRegister ? 'Email verification link' : 'Sign in'}</button>
         </form>
         ${googleButtonMarkup}
+        ${!switchingToRegister ? '<p class="auth-forgot"><a href="/forgot-password">Forgot password?</a></p>' : ''}
         </div>
         <p class="auth-switch">${switchingToRegister ? 'Already have an account?' : 'New to Vault?'} <a href="${switchingToRegister ? '/login' : '/register'}" data-auth-switch>${switchingToRegister ? 'Sign in' : 'Create an account'}</a></p>`;
     }, contentSwapDelay);
