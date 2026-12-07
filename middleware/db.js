@@ -162,6 +162,7 @@ if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=?').get(emailLink
 }
 addColumn('equipment', 'department', "TEXT NOT NULL DEFAULT 'College of Computer Studies'");
 addColumn('equipment', 'image_url', "TEXT NOT NULL DEFAULT ''");
+addColumn('equipment', 'description', "TEXT NOT NULL DEFAULT ''");
 addColumn('equipment', 'archived_at', 'TEXT');
 addColumn('borrow_requests', 'quantity', 'INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 1)');
 addColumn('borrow_requests', 'rejection_reason', 'TEXT NOT NULL DEFAULT \'\'');

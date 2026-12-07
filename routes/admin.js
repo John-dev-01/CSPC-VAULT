@@ -65,6 +65,13 @@ function imageContentMatches(file) {
 function removeUploaded(files) {
   for (const file of files || []) if (file?.path) { try { fs.unlinkSync(file.path); } catch {} }
 }
+function removeEquipmentImage(imageUrl) {
+  if (typeof imageUrl !== 'string' || !imageUrl.startsWith('/uploads/equipment/')) return;
+  const root = path.resolve(uploadDir);
+  const filePath = path.resolve(root, path.basename(imageUrl));
+  if (path.dirname(filePath) !== root) return;
+  try { fs.unlinkSync(filePath); } catch {}
+}
 
 const imageUpload = (req, res, next) => upload.single('image')(req, res, err => {
   if (err) { flash(req, 'error', err.code === 'LIMIT_FILE_SIZE' ? 'Image must be 5 MB or smaller.' : 'Upload a valid image file.'); return res.redirect('/admin/equipment'); }
@@ -315,17 +322,25 @@ router.get('/admin/equipment', (req, res) => {
   const rows = db.prepare(`SELECT * FROM equipment${filters.length ? ` WHERE ${filters.join(' AND ')}` : ''} ORDER BY name`).all(...params)
     .map(item => ({...item, available_now:item.condition==='Needs repair'?0:availableCopies(item,today(),today())}))
     .filter(item => availability==='available'?item.available_now>0:availability==='unavailable'?item.available_now===0:true);
+  const archivedRows = dept
+    ? db.prepare('SELECT * FROM equipment WHERE department=? AND archived_at IS NOT NULL ORDER BY archived_at DESC, name COLLATE NOCASE').all(dept)
+    : [];
+  const archiveIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M3 4h18v3H3zM9 11v5m6-5v5"/></svg>';
+  const trashIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg>';
+  const restoreIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7v5h5"/><path d="M5.2 12A7.5 7.5 0 1 0 7 6.4L4 9"/><path d="M12 8v4l3 2"/></svg>';
   const cards = rows.map(e => `<article class="admin-equipment-card"><div class="equipment-card-image"><img src="${esc(equipmentImage(e))}" alt="${esc(e.name)}" loading="lazy"></div><div class="admin-equipment-editor"><div class="admin-item-fields">
     <label>Name<input name="item_${e.id}_name" required value="${esc(e.name)}"></label><label>Category${equipmentDropdown(`item_${e.id}_category`, 'Category', e.category, categoryChoices, `item-${e.id}-category-options`, true)}</label>
     <label>Total copies<input type="number" name="item_${e.id}_quantity" min="0" required value="${esc(e.quantity)}"><small>${e.available_now} available today</small></label><label>Condition${equipmentDropdown(`item_${e.id}_condition`, 'Condition', e.condition, equipmentConditions, `item-${e.id}-condition-options`)}</label>
     <label>Department<input value="${esc(e.department)}" disabled></label><label class="image-upload-field">Replace image<input type="file" name="item_${e.id}_image" accept="image/jpeg,image/png,image/gif,image/webp"><small>Leave empty to keep the current image.</small></label>
-    <label>Image URL<input name="item_${e.id}_image_url" value="${esc(e.image_url)}"></label></div><button class="link admin-delete-button" type="submit" formmethod="post" formaction="/admin/equipment/${e.id}/delete">Archive item</button></div></article>`).join('');
+    <label>Image URL<input name="item_${e.id}_image_url" value="${esc(e.image_url)}"></label></div><div class="admin-items-actions admin-equipment-actions"><span class="admin-action-link" role="button" tabindex="0" data-equipment-action data-form-action="/admin/equipment/${e.id}/archive" title="Archive item">${archiveIcon}<span>Archive</span></span><span class="admin-action-link" role="button" tabindex="0" data-equipment-action data-form-action="/admin/equipment/${e.id}/permanent-delete" data-confirm-permanent-delete data-item-name="${esc(e.name)}" title="Permanently delete item">${trashIcon}<span>Permanent Delete</span></span></div></div></article>`).join('');
+  const archivedCards = archivedRows.length ? archivedRows.map(e => `<article class="archived-equipment-item"><div class="archived-equipment-image"><img src="${esc(equipmentImage(e))}" alt="${esc(e.name)}" loading="lazy"></div><div class="archived-equipment-details"><div><h3>${esc(e.name)}</h3><p>${esc(e.category)} · ${esc(e.condition)} · ${e.quantity} ${e.quantity === 1 ? 'copy' : 'copies'}</p><p class="field-note">Archived ${esc(e.archived_at || 'date unavailable')}</p>${e.description ? `<p class="archived-equipment-description">${esc(e.description)}</p>` : ''}</div><div class="archived-equipment-actions"><form method="post" action="/admin/equipment/${e.id}/restore"><button type="submit" class="admin-restore-button">${restoreIcon}<span>Restore</span></button></form><form method="post" action="/admin/equipment/${e.id}/archived-permanent-delete"><span class="admin-archive-delete" role="button" tabindex="0" data-equipment-action data-form-action="/admin/equipment/${e.id}/archived-permanent-delete" data-confirm-permanent-delete data-item-name="${esc(e.name)}" title="Permanently delete item">${trashIcon}<span>Delete</span></span></form></div></div></article>`).join('') : '<p class="muted">No archived items in this department.</p>';
+  const archivedDialog = dept ? `<button type="button" class="floating-archive-button" data-manage-equipment-archive data-open-archived-items aria-controls="archived-items-dialog" aria-keyshortcuts="Alt+Shift+C" title="View archived items (Alt + Shift + C)" aria-label="View archived items (Alt + Shift + C)">${archiveIcon}<strong aria-label="${archivedRows.length} archived items">${archivedRows.length > 99 ? '99+' : archivedRows.length}</strong></button><dialog class="admin-add-dialog archived-items-dialog" id="archived-items-dialog" data-archived-items-dialog data-archived-count="${archivedRows.length}" aria-labelledby="archived-items-title"><div class="admin-add-dialog-content archived-items-content"><div class="admin-add-dialog-heading archived-items-heading"><div><span class="catalog-kicker">${esc(dept)}</span><h2 id="archived-items-title">Archived items</h2><p>Archived items are hidden from active inventory and cannot be borrowed.</p></div><button type="button" class="admin-add-dialog-close archived-items-close" data-close-archived-items aria-label="Close archived items">×</button></div><div class="archived-items-list">${archivedCards}</div></div></dialog><dialog class="logout-confirmation-dialog" data-permanent-delete-confirmation aria-labelledby="permanent-delete-confirmation-title"><div class="logout-confirmation-content"><button class="logout-confirmation-close" type="button" data-cancel-permanent-delete aria-label="Close">×</button><h2 id="permanent-delete-confirmation-title">Permanently Delete Item?</h2><p data-permanent-delete-message>Are you sure you want to permanently delete this item? This action cannot be undone.</p><div class="logout-confirmation-actions"><button class="logout-confirmation-cancel" type="button" data-cancel-permanent-delete>Cancel</button><button class="logout-confirmation-confirm" type="button" data-confirm-permanent-delete>Delete Permanently</button></div></div></dialog>` : '';
   const deptLabel = dept || 'All departments';
   const searchForm = !systemAdmin ? `<form class="admin-stock-search" method="get" action="/admin/equipment" role="search"><label class="sr-only" for="admin-equipment-search">Search equipment</label><input id="admin-equipment-search" data-equipment-search name="q" type="search" placeholder="Search equipment…" value="${esc(q)}"><kbd aria-hidden="true">/</kbd>${category ? `<input type="hidden" name="category" value="${esc(category)}">` : ''}${condition ? `<input type="hidden" name="condition" value="${esc(condition)}">` : ''}${availability ? `<input type="hidden" name="availability" value="${esc(availability)}">` : ''}</form>` : '';
   const body = `<div class="admin-stock-heading"><div><span class="catalog-kicker">${esc(deptLabel)}</span><h1>Manage stock</h1></div><span class="catalog-count">${rows.length} ${rows.length === 1 ? 'item' : 'items'}</span></div>
     <div class="admin-items-toolbar"><h2>Items</h2><div class="admin-items-actions">${searchForm}<button type="button" data-open-add-item>Add Item</button>${rows.length ? '<button type="submit" form="bulk-equipment-form">Save changes</button>' : ''}</div></div>
     ${rows.length ? `<form id="bulk-equipment-form" method="post" action="/admin/equipment/bulk" enctype="multipart/form-data"><input type="hidden" name="department" value="${esc(dept)}"><section class="admin-equipment-grid" aria-label="Edit equipment">${cards}</section></form>` : '<p class="muted">No equipment matches these filters.</p>'}
-    <dialog class="admin-add-dialog" data-add-item-dialog aria-labelledby="add-item-dialog-title"><div class="admin-add-dialog-content"><div class="admin-add-dialog-heading"><div><span class="catalog-kicker">${esc(deptLabel)}</span><h2 id="add-item-dialog-title">Add Item</h2></div><button type="button" class="admin-add-dialog-close" data-close-add-item aria-label="Close add item dialog" title="Close">×</button></div>${equipForm({ department: dept || deptList[0] }, '/admin/equipment', 'Add Item', categories, deptList, 'admin-item-form', systemAdmin)}</div></dialog>`;
+    <dialog class="admin-add-dialog" data-add-item-dialog aria-labelledby="add-item-dialog-title"><div class="admin-add-dialog-content"><div class="admin-add-dialog-heading"><div><span class="catalog-kicker">${esc(deptLabel)}</span><h2 id="add-item-dialog-title">Add Item</h2></div><button type="button" class="admin-add-dialog-close" data-close-add-item aria-label="Close add item dialog" title="Close">×</button></div>${equipForm({ department: dept || deptList[0] }, '/admin/equipment', 'Add Item', categories, deptList, 'admin-item-form', systemAdmin)}</div></dialog>${archivedDialog}`;
   res.send(req.app.locals.page(req, 'Manage stock', body, { sidebarControls: adminFilters(categories, req.query, deptList, systemAdmin) }));
 });
 
@@ -376,13 +391,67 @@ router.post('/admin/equipment/bulk', bulkImageUpload, (req, res) => {
   } catch (error) { removeUploaded(req.files||[]); flash(req, 'error', error.message || BAD); }
   res.redirect('/admin/equipment');
 });
-router.post('/admin/equipment/:id/delete', bulkImageUpload, (req,res)=>{
+router.post('/admin/equipment/:id/archive', bulkImageUpload, (req,res)=>{
   removeUploaded(req.files||[]);
   const result=isSystemAdmin(req.session.user)
     ?db.prepare('UPDATE equipment SET archived_at=CURRENT_TIMESTAMP WHERE id=? AND archived_at IS NULL').run(req.params.id)
     :db.prepare('UPDATE equipment SET archived_at=CURRENT_TIMESTAMP WHERE id=? AND department=? AND archived_at IS NULL').run(req.params.id,req.session.user.department);
   if(result.changes)flash(req,'ok','Item archived. Existing borrowing history is preserved.');
   else flash(req,'error','Active item not found in your department.');
+  res.redirect('/admin/equipment');
+});
+router.post('/admin/equipment/:id/delete', (req, res) => res.redirect(`/admin/equipment/${encodeURIComponent(req.params.id)}/archive`));
+router.post('/admin/equipment/:id/restore', (req, res) => {
+  const result = db.prepare('UPDATE equipment SET archived_at=NULL WHERE id=? AND department=? AND archived_at IS NOT NULL')
+    .run(req.params.id, req.session.user.department);
+  if (result.changes) flash(req, 'ok', 'Item restored to active inventory and is available according to its normal stock rules.');
+  else flash(req, 'error', 'Archived item not found in your department.');
+  res.redirect('/admin/equipment');
+});
+router.post('/admin/equipment/:id/permanent-delete', bulkImageUpload, (req, res) => {
+  removeUploaded(req.files || []);
+  const item = db.prepare('SELECT id,name FROM equipment WHERE id=? AND department=? AND archived_at IS NULL')
+    .get(req.params.id, req.session.user.department);
+  if (!item) {
+    flash(req, 'error', 'Active item not found in your department.');
+    return res.redirect('/admin/equipment');
+  }
+  const borrowingHistory = db.prepare('SELECT COUNT(*) AS count FROM borrow_requests WHERE equipment_id=?').get(item.id).count;
+  const chatReferences = db.prepare('SELECT COUNT(*) AS count FROM chat_message_equipment WHERE equipment_id=?').get(item.id).count;
+  if (borrowingHistory || chatReferences) {
+    flash(req, 'error', `“${item.name}” cannot be permanently deleted because it has ${borrowingHistory ? 'borrowing history' : 'linked chat history'}. Archive it instead to preserve those records.`);
+    return res.redirect('/admin/equipment');
+  }
+  try {
+    const result = db.prepare('DELETE FROM equipment WHERE id=? AND department=? AND archived_at IS NULL').run(item.id, req.session.user.department);
+    flash(req, 'ok', result.changes === 1 ? `“${item.name}” was permanently deleted. This action cannot be undone.` : 'The item could not be permanently deleted.');
+  } catch (error) {
+    flash(req, 'error', error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ? 'This item still has linked records and cannot be permanently deleted. Archive it instead.' : 'The item could not be permanently deleted.');
+  }
+  res.redirect('/admin/equipment');
+});
+router.post('/admin/equipment/:id/archived-permanent-delete', (req, res) => {
+  const item = db.prepare('SELECT id,name,image_url FROM equipment WHERE id=? AND department=? AND archived_at IS NOT NULL')
+    .get(req.params.id, req.session.user.department);
+  if (!item) {
+    flash(req, 'error', 'Archived item not found in your department.');
+    return res.redirect('/admin/equipment');
+  }
+  const borrowingHistory = db.prepare('SELECT COUNT(*) AS count FROM borrow_requests WHERE equipment_id=?').get(item.id).count;
+  const chatReferences = db.prepare('SELECT COUNT(*) AS count FROM chat_message_equipment WHERE equipment_id=?').get(item.id).count;
+  if (borrowingHistory || chatReferences) {
+    flash(req, 'error', `“${item.name}” cannot be permanently deleted because it has ${borrowingHistory ? 'borrowing history' : 'linked chat history'}.`);
+    return res.redirect('/admin/equipment');
+  }
+  try {
+    const result = db.prepare('DELETE FROM equipment WHERE id=? AND department=? AND archived_at IS NOT NULL').run(item.id, req.session.user.department);
+    if (result.changes === 1) {
+      removeEquipmentImage(item.image_url);
+      flash(req, 'ok', `“${item.name}” was permanently deleted. This action cannot be undone.`);
+    } else flash(req, 'error', 'The archived item could not be permanently deleted.');
+  } catch (error) {
+    flash(req, 'error', error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ? 'This item still has linked records and cannot be permanently deleted.' : 'The archived item could not be permanently deleted.');
+  }
   res.redirect('/admin/equipment');
 });
 module.exports = router;

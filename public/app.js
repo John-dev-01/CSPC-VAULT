@@ -107,6 +107,126 @@
         form.submit();
       });
   });
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('form.auth-card');
+    if (!form || form.dataset.csrfRefreshing === 'true') return;
+    event.preventDefault();
+    form.dataset.csrfRefreshing = 'true';
+    fetch('/csrf-token', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('CSRF refresh failed')))
+      .then(({ token }) => {
+        let field = form.querySelector('input[name="_csrf"]');
+        if (!field) {
+          field = document.createElement('input');
+          field.type = 'hidden';
+          field.name = '_csrf';
+          form.appendChild(field);
+        }
+        field.value = token;
+        HTMLFormElement.prototype.submit.call(form);
+      })
+      .catch(() => {
+        delete form.dataset.csrfRefreshing;
+        HTMLFormElement.prototype.submit.call(form);
+      });
+  });
+  const permanentDeleteDialog = document.querySelector('[data-permanent-delete-confirmation]');
+  const permanentDeleteMessage = permanentDeleteDialog?.querySelector('[data-permanent-delete-message]');
+  const confirmPermanentDeleteButton = permanentDeleteDialog?.querySelector('[data-confirm-permanent-delete]');
+  let pendingPermanentDeleteForm = null;
+  let pendingPermanentDeleteAction = '';
+  let permanentDeleteSubmitting = false;
+  const closePermanentDeleteDialog = () => {
+    permanentDeleteSubmitting = false;
+    if (confirmPermanentDeleteButton) {
+      confirmPermanentDeleteButton.disabled = false;
+      confirmPermanentDeleteButton.textContent = 'Delete Permanently';
+    }
+    pendingPermanentDeleteForm = null;
+    pendingPermanentDeleteAction = '';
+    if (permanentDeleteDialog?.open) permanentDeleteDialog.close('cancel');
+  };
+  permanentDeleteDialog?.querySelectorAll('[data-cancel-permanent-delete]').forEach(button => button.addEventListener('click', closePermanentDeleteDialog));
+  permanentDeleteDialog?.addEventListener('click', event => { if (event.target === permanentDeleteDialog) closePermanentDeleteDialog(); });
+  permanentDeleteDialog?.addEventListener('cancel', closePermanentDeleteDialog);
+  confirmPermanentDeleteButton?.addEventListener('click', () => {
+    if (permanentDeleteSubmitting) return;
+    const form = pendingPermanentDeleteForm;
+    const action = pendingPermanentDeleteAction;
+    pendingPermanentDeleteForm = null;
+    pendingPermanentDeleteAction = '';
+    if (!form || !action) return closePermanentDeleteDialog();
+    permanentDeleteSubmitting = true;
+    confirmPermanentDeleteButton.disabled = true;
+    confirmPermanentDeleteButton.textContent = 'Deleting…';
+    permanentDeleteDialog.close('confirm');
+    form.setAttribute('action', action);
+    form.setAttribute('method', 'post');
+    form.requestSubmit();
+  });
+  document.querySelectorAll('[data-equipment-action]').forEach(actionElement => {
+    const activateEquipmentAction = () => {
+      const form = actionElement.closest('form');
+      const action = actionElement.dataset.formAction;
+      if (!form || !action) return;
+      if (actionElement.matches('[data-confirm-permanent-delete]')) {
+        pendingPermanentDeleteForm = form;
+        pendingPermanentDeleteAction = action;
+        if (permanentDeleteMessage) permanentDeleteMessage.textContent = `Permanently delete “${actionElement.dataset.itemName || 'this item'}”? This action cannot be undone.`;
+        if (permanentDeleteDialog && !permanentDeleteDialog.open) permanentDeleteDialog.showModal();
+        return;
+      }
+      form.setAttribute('action', action);
+      form.setAttribute('method', 'post');
+      form.requestSubmit();
+    };
+    actionElement.addEventListener('click', activateEquipmentAction);
+    actionElement.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      activateEquipmentAction();
+    });
+  });
+  document.addEventListener('submit', event => {
+    const submitter = event.submitter;
+    if (!submitter?.matches('[data-confirm-permanent-delete]')) return;
+    const form = event.target.closest('form');
+    event.preventDefault();
+    pendingPermanentDeleteForm = form;
+    pendingPermanentDeleteAction = submitter.formAction || form.action;
+    if (permanentDeleteMessage) permanentDeleteMessage.textContent = `Permanently delete “${submitter.dataset.itemName || 'this item'}”? This action cannot be undone.`;
+    if (permanentDeleteDialog && !permanentDeleteDialog.open) permanentDeleteDialog.showModal();
+  });
+  const archivedItemsDialog = document.querySelector('[data-archived-items-dialog]');
+  const openArchivedItemsButton = document.querySelector('[data-open-archived-items]');
+  const closeArchivedItemsButtons = archivedItemsDialog?.querySelectorAll('[data-close-archived-items]') || [];
+  let archivedItemsCloseTimer;
+  const closeArchivedItems = () => {
+    if (!archivedItemsDialog?.open || archivedItemsDialog.classList.contains('is-closing')) return;
+    archivedItemsDialog.classList.add('is-closing');
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+    archivedItemsCloseTimer = window.setTimeout(() => {
+      archivedItemsCloseTimer = undefined;
+      archivedItemsDialog.classList.remove('is-closing');
+      if (archivedItemsDialog.open) archivedItemsDialog.close('cancel');
+    }, delay);
+  };
+  const openArchivedItems = () => {
+    if (!archivedItemsDialog) return;
+    if (archivedItemsCloseTimer) window.clearTimeout(archivedItemsCloseTimer);
+    archivedItemsCloseTimer = undefined;
+    archivedItemsDialog.classList.remove('is-closing');
+    if (!archivedItemsDialog.open) archivedItemsDialog.showModal();
+  };
+  openArchivedItemsButton?.addEventListener('click', openArchivedItems);
+  closeArchivedItemsButtons.forEach(button => button.addEventListener('click', closeArchivedItems));
+  archivedItemsDialog?.addEventListener('click', event => {
+    if (event.target === archivedItemsDialog) closeArchivedItems();
+  });
+  archivedItemsDialog?.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeArchivedItems();
+  });
   const resetPasswordDialog = document.querySelector('[data-reset-password-confirmation]');
   let pendingResetPasswordForm = null;
   let confirmedResetPasswordForm = null;
@@ -329,7 +449,7 @@
     placeThemeIndicators();
   };
   let themeTransitionTimer;
-  const applyThemePreference = (preference, persist = false, animate = false, sourceEvent = null) => {
+  const applyThemePreference = (preference, persist = false, animate = false, sourceEvent = null, sourceElement = null) => {
     const nextPreference = ['system', 'light', 'dark'].includes(preference) ? preference : 'system';
     const nextTheme = nextPreference === 'system' ? resolveSystemTheme() : nextPreference;
     const appearanceChanged = nextTheme !== theme;
@@ -352,7 +472,8 @@
     if (!reducedMotion && sourceEvent && typeof document.startViewTransition === 'function') {
       window.clearTimeout(themeTransitionTimer);
       root.classList.remove('theme-anim');
-      const target = sourceEvent.currentTarget?.getBoundingClientRect();
+      const transitionSource = sourceElement || (sourceEvent.currentTarget instanceof Element ? sourceEvent.currentTarget : null);
+      const target = transitionSource?.getBoundingClientRect();
       const hasPointerOrigin = sourceEvent.detail !== 0 && Number.isFinite(sourceEvent.clientX) && Number.isFinite(sourceEvent.clientY);
       const x = hasPointerOrigin ? sourceEvent.clientX : target ? target.left + target.width / 2 : window.innerWidth / 2;
       const y = hasPointerOrigin ? sourceEvent.clientY : target ? target.top + target.height / 2 : window.innerHeight / 2;
@@ -441,6 +562,110 @@
   });
   window.addEventListener('storage', event => {
     if (event.key === themeStorageKey) applyThemePreference(event.newValue || 'system', false, true);
+  });
+  const shortcutsDialog = document.querySelector('[data-keyboard-shortcuts-dialog]');
+  const shortcutsCloseButton = shortcutsDialog?.querySelector('[data-keyboard-shortcuts-close]');
+  let shortcutsCloseTimer;
+  const closeShortcuts = (restoreFocus = true) => {
+    if (!shortcutsDialog?.open || shortcutsDialog.classList.contains('is-closing')) return;
+    shortcutsDialog.classList.add('is-closing');
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220;
+    shortcutsCloseTimer = window.setTimeout(() => {
+      shortcutsCloseTimer = undefined;
+      shortcutsDialog.classList.remove('is-closing');
+      if (shortcutsDialog.open) shortcutsDialog.close('cancel');
+      if (restoreFocus) shortcutsCloseButton?.focus();
+    }, delay);
+  };
+  const openShortcuts = () => {
+    if (!shortcutsDialog) return;
+    if (shortcutsCloseTimer) window.clearTimeout(shortcutsCloseTimer);
+    shortcutsCloseTimer = undefined;
+    shortcutsDialog.classList.remove('is-closing');
+    if (!shortcutsDialog.open) shortcutsDialog.showModal();
+    window.requestAnimationFrame(() => shortcutsCloseButton?.focus());
+  };
+  const isTypingTarget = target => target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]'));
+  const shortcutKey = event => {
+    const key = event.key.toLowerCase();
+    const physicalKey = event.code?.startsWith('Key') ? event.code.slice(3).toLowerCase()
+      : event.code?.startsWith('Digit') ? event.code.slice(5)
+        : key;
+    if (key === 'f1') return 'f1';
+    if (key === 'escape') return 'escape';
+    if (key === '/' || event.code === 'Slash') return 'slash';
+    if (event.ctrlKey || event.metaKey) {
+      if (event.shiftKey && !event.altKey && physicalKey === 's') return 'ctrl+shift+s';
+      return '';
+    }
+    if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && ['a', 'c', 'k', 'l', 'n', 'o', 's', 'v', '1', '2', '3', '4', '5'].includes(physicalKey)) return `alt+shift+${physicalKey}`;
+    if (event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && physicalKey === 'k') return 'alt+k';
+    return '';
+  };
+  const executeShortcutAction = (action, target) => {
+    if (action === 'open-shortcuts') return openShortcuts();
+    if (action === 'close-shortcuts') return closeShortcuts();
+    if (action === 'toggle-ai-voice') {
+      if (aiDialog && !aiDialog.open) openAiAssistant();
+      return toggleVoiceInput();
+    }
+    if (action === 'open-archived-items') return openArchivedItems();
+    if (action === 'focus-search') {
+      const search = document.querySelector('[data-equipment-search]');
+      if (search) { closeShortcuts(false); search.focus(); search.select(); }
+      return;
+    }
+    if (action === 'toggle-sidebar') return toggleSidebar();
+    if (action === 'open-account') return accountToggle?.click();
+    if (action === 'open-ai') return openAiAssistant();
+    if (target) return window.location.assign(target);
+  };
+  shortcutsCloseButton?.addEventListener('click', () => closeShortcuts());
+  shortcutsDialog?.addEventListener('click', event => {
+    if (event.target === shortcutsDialog) closeShortcuts();
+  });
+  shortcutsDialog?.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeShortcuts();
+  });
+  document.addEventListener('keydown', event => {
+    const key = shortcutKey(event);
+    if (key === 'f1' && shortcutsDialog) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openShortcuts();
+      return;
+    }
+    if (key === 'escape' && shortcutsDialog?.open) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeShortcuts();
+      return;
+    }
+    if (key === 'escape' && archivedItemsDialog?.open) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeArchivedItems();
+      return;
+    }
+    if (isTypingTarget(event.target) && key !== 'alt+shift+v') return;
+    if (key === 'alt+k') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      executeShortcutAction('open-ai');
+      return;
+    }
+    const shortcut = key && shortcutsDialog?.querySelector(`[data-shortcut-key="${key}"]`);
+    if (!shortcut) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (shortcut.dataset.shortcutTheme) {
+      const themeControl = document.querySelector(`[data-theme-choice="${shortcut.dataset.shortcutTheme}"]`);
+      applyThemePreference(shortcut.dataset.shortcutTheme, true, true, event, themeControl);
+      if (shortcutsDialog.open) closeShortcuts(false);
+    } else {
+      executeShortcutAction(shortcut.dataset.shortcutAction, shortcut.dataset.shortcutTarget);
+    }
   });
   const sidebarButtons = document.querySelectorAll('[data-sidebar-toggle]');
   const sidebarBackdrop = document.querySelector('[data-sidebar-backdrop]');
@@ -692,7 +917,6 @@
     const closeDepartmentAdminDialog = () => { if (departmentAdminDialog.open) departmentAdminDialog.close(); };
     openDepartmentAdminButton.addEventListener('click', () => {
       if (!departmentAdminDialog.open) departmentAdminDialog.showModal();
-      departmentAdminDialog.appendChild(fixedCursor);
       departmentAdminDialog.querySelector('input[name="name"]')?.focus();
     });
     closeDepartmentAdminButtons?.forEach(button => button.addEventListener('click', closeDepartmentAdminDialog));
@@ -702,9 +926,6 @@
     departmentAdminDialog.addEventListener('cancel', event => {
       event.preventDefault();
       closeDepartmentAdminDialog();
-    });
-    departmentAdminDialog.addEventListener('close', () => {
-      if (fixedCursor && fixedCursor.parentElement === departmentAdminDialog) document.body.append(fixedCursor);
     });
   }
 
@@ -729,7 +950,6 @@
     openPasswordDialogButton.addEventListener('click', () => {
       closeAccountMenu();
       if (!passwordDialog.open) passwordDialog.showModal();
-      passwordDialog.appendChild(fixedCursor);
       passwordDialog.querySelector('input[name="current_password"]')?.focus();
     });
     closePasswordDialogButtons?.forEach(button => button.addEventListener('click', closePasswordDialog));
@@ -737,7 +957,6 @@
       if (event.target === passwordDialog) closePasswordDialog();
     });
     passwordDialog.addEventListener('close', () => {
-      document.body.appendChild(fixedCursor);
       queueContrastCheck();
       accountToggle?.focus();
     });
@@ -774,7 +993,6 @@
       addItemDialog.classList.remove('is-closing');
       if (addItemDialog.open) return;
       addItemDialog.showModal();
-      addItemDialog.appendChild(fixedCursor);
       addItemDialog.querySelector('input[name="name"]')?.focus();
     });
     closeAddItemButton?.addEventListener('click', closeAddItemDialog);
@@ -789,7 +1007,6 @@
       if (addItemCloseTimer) window.clearTimeout(addItemCloseTimer);
       addItemCloseTimer = undefined;
       addItemDialog.classList.remove('is-closing');
-      document.body.appendChild(fixedCursor);
       openAddItemButton.focus();
     });
   }
@@ -1071,7 +1288,6 @@
   const rejectionReason = rejectionForm?.querySelector('[name="reason"]');
   rejectionDialog?.addEventListener('close', () => {
     rejectionForm?.reset();
-    if (fixedCursor && fixedCursor.parentElement === rejectionDialog) document.body.append(fixedCursor);
   });
   document.addEventListener('click', event => {
     if (!rejectionDialog || !rejectionForm) return;
@@ -1082,7 +1298,6 @@
       rejectionForm.action = `/admin/requests/${requestId}/reject`;
       rejectionForm.reset();
       if (!rejectionDialog.open) rejectionDialog.showModal();
-      rejectionDialog.append(fixedCursor);
       window.requestAnimationFrame(() => rejectionReason?.focus());
       return;
     }
@@ -1251,6 +1466,9 @@
   const aiDialog = document.querySelector('[data-ai-dialog]');
   const aiForm = aiDialog?.querySelector('[data-ai-form]');
   const aiQuestion = aiDialog?.querySelector('#ai-question');
+  const aiVoiceButton = aiDialog?.querySelector('[data-ai-voice]');
+  const aiSendButton = aiDialog?.querySelector('[data-ai-send]');
+  const aiVoiceStatus = aiDialog?.querySelector('[data-ai-voice-status]');
   const aiPromptPanel = aiDialog?.querySelector('[data-ai-prompt-panel]');
   const aiPrompt = aiDialog?.querySelector('[data-ai-prompt]');
   const aiUserMessage = aiDialog?.querySelector('[data-ai-user-message]');
@@ -1265,6 +1483,41 @@
   let aiRequestPending = false;
   let aiAnalyzingTimer = null;
   let aiFadeTimer = null;
+  let aiRefreshTimer = null;
+  let aiRecognition = null;
+  let aiListening = false;
+  let aiVoiceStarting = false;
+  let aiVoiceTranscript = '';
+  let aiVoiceFinalTranscript = '';
+  let aiVoiceInterimTranscript = '';
+  let aiVoiceError = '';
+  let aiVoiceStopRequested = false;
+  let aiVoiceResultReceived = false;
+  let aiVoiceRestartTimer = null;
+  let aiVoiceBaseText = '';
+  let aiMediaStream = null;
+  let aiMediaRecorder = null;
+  let aiAudioChunks = [];
+  let aiVoiceFallbackRequested = false;
+  let aiVoiceRestartAttempts = 0;
+  let aiSpeechServiceUnavailable = false;
+  const MAX_VOICE_RESTART_ATTEMPTS = 8;
+  let aiVoiceRenderedSpeech = '';
+  let aiVoiceRenderedText = '';
+  let aiVoiceInsertStart = 0;
+  let aiVoiceInsertEnd = 0;
+  let aiVoiceSyntheticInput = false;
+  let aiVoiceSessionId = 0;
+  let aiVoiceManualEditRevision = 0;
+  let aiVoiceStopEditRevision = 0;
+  let aiVoiceSeenFinalResults = new Set();
+  const voiceRecognitionLanguage = () => {
+    const preferredLanguages = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language];
+    const Filipino = preferredLanguages.find(language => /^(fil|tl)(-|$)/i.test(String(language || '')));
+    return Filipino ? 'fil-PH' : 'en-US';
+  };
   const wait = ms => new Promise(resolve => window.setTimeout(resolve, ms));
   const fadeOut = element => {
     if (!element || element.hidden) return Promise.resolve();
@@ -1322,9 +1575,373 @@
     if (!aiDialog.open) aiDialog.showModal();
     window.setTimeout(() => aiQuestion?.focus(), 0);
   };
+  const setVoiceState = (listening, message = '') => {
+    aiListening = listening;
+    aiVoiceButton?.classList.toggle('is-recording', listening);
+    aiVoiceButton?.classList.toggle('is-requesting', aiVoiceStarting && !listening);
+    aiVoiceButton?.setAttribute('aria-label', listening ? 'Stop voice input' : 'Start voice input');
+    if (aiVoiceStatus) { aiVoiceStatus.hidden = !message; aiVoiceStatus.textContent = message; }
+  };
+  const stopVoiceInput = () => {
+    // Preserve the earlier behavior: browser recognition is authoritative when
+    // its service is working. Server transcription is only a fallback after a
+    // browser-service/network failure, so a provider cannot replace a valid
+    // live browser result with a hallucinated phrase from weak audio.
+    const shouldFallback = aiSpeechServiceUnavailable || aiVoiceFallbackRequested;
+    const message = aiVoiceResultReceived || aiVoiceTranscript.trim()
+      ? 'Review your transcription, then send it when ready.'
+      : 'Voice input stopped.';
+    finishVoiceSession(shouldFallback, message);
+  };
+  const voiceErrorMessage = error => {
+    if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') return 'Microphone permission was denied. Allow microphone access for CSPC Vault, then try again.';
+    if (error?.name === 'NotFoundError') return 'No microphone was found. Connect a microphone or type your question instead.';
+    if (error?.name === 'NotReadableError') return 'The microphone is busy or unavailable. Close other recording apps and try again.';
+    if (error?.error === 'not-allowed' || error?.error === 'service-not-allowed') return 'Microphone permission was denied. Allow microphone access for CSPC Vault, then try again.';
+    if (error?.error === 'audio-capture') return 'The microphone could not be accessed. Check your browser and device settings.';
+    if (error?.error === 'network') return navigator.onLine === false
+      ? 'Voice input is offline. Reconnect to the internet and try again.'
+      : 'The browser speech-recognition service is unavailable. This is separate from microphone access; try Chrome or Edge on HTTPS, then try again.';
+    if (error?.error === 'aborted') return 'Voice input was interrupted before transcription finished. Try again.';
+    return `Voice input could not start${error?.error ? ` (${error.error})` : ''}. You can type your question instead.`;
+  };
+  const requestMicrophonePermission = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) return null;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    return stream;
+  };
+  const setVoiceQuestion = value => {
+    const speech = String(value || '').trim();
+    if (!speech || !aiQuestion) return;
+    const currentValue = aiQuestion.value;
+    const rangeMatches = currentValue.slice(aiVoiceInsertStart, aiVoiceInsertEnd) === aiVoiceRenderedText;
+    let start = rangeMatches ? aiVoiceInsertStart : (aiQuestion.selectionStart ?? currentValue.length);
+    let end = rangeMatches ? aiVoiceInsertEnd : (aiQuestion.selectionEnd ?? start);
+    let textToInsert = speech;
+    if (!rangeMatches && aiVoiceRenderedSpeech && speech.startsWith(aiVoiceRenderedSpeech)) {
+      textToInsert = speech.slice(aiVoiceRenderedSpeech.length).trimStart();
+    }
+    if (!textToInsert) {
+      aiVoiceRenderedSpeech = speech;
+      return;
+    }
+    const before = currentValue.slice(0, start);
+    const after = currentValue.slice(end);
+    const nextValue = `${before}${textToInsert}${after}`;
+    const delta = textToInsert.length - (end - start);
+    const selectionStart = aiQuestion.selectionStart ?? currentValue.length;
+    const selectionEnd = aiQuestion.selectionEnd ?? selectionStart;
+    aiVoiceSyntheticInput = true;
+    aiQuestion.value = nextValue;
+    aiQuestion.dispatchEvent(new Event('input', { bubbles: true }));
+    aiVoiceSyntheticInput = false;
+    aiVoiceInsertStart = start;
+    aiVoiceInsertEnd = start + textToInsert.length;
+    aiVoiceRenderedText = textToInsert;
+    aiVoiceRenderedSpeech = speech;
+    if (document.activeElement === aiQuestion) {
+      const shift = position => position >= end ? position + delta : position;
+      const nextStart = rangeMatches ? start + textToInsert.length : shift(selectionStart);
+      const nextEnd = rangeMatches ? start + textToInsert.length : shift(selectionEnd);
+      aiQuestion.setSelectionRange(nextStart, nextEnd);
+    }
+  };
+  const transcribeRecordedAudio = async (sessionId = aiVoiceSessionId, expectedEditRevision = aiVoiceStopEditRevision) => {
+    if (sessionId !== aiVoiceSessionId) return;
+    if (!aiAudioChunks.length) {
+      setVoiceState(false, 'No recording was captured. Check your microphone and try again.');
+      return;
+    }
+    setVoiceState(false, 'Transcribing your recording…');
+    const blob = new Blob(aiAudioChunks, { type: aiMediaRecorder?.mimeType || 'audio/webm' });
+    const form = new FormData();
+    form.append('audio', blob, 'voice.webm');
+    try {
+      const response = await fetch('/api/transcribe', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: csrfToken ? { 'X-CSRF-Token': csrfToken, Accept: 'application/json' } : { Accept: 'application/json' },
+        body: form,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        // A missing server provider is not a speech failure. Preserve the real
+        // browser transcript instead of replacing it with a generic error.
+        if (response.status === 503 && aiVoiceResultReceived && aiVoiceTranscript.trim()) {
+          setVoiceState(false, 'Review your browser transcription, then correct it before sending.');
+          return;
+        }
+        throw new Error(result.error || 'The recording could not be transcribed.');
+      }
+      if (sessionId !== aiVoiceSessionId) return;
+      const serverTranscript = String(result.text || '').trim();
+      if (!serverTranscript) {
+        if (aiVoiceResultReceived && aiVoiceTranscript.trim()) {
+          setVoiceState(false, 'Review your browser transcription, then correct it before sending.');
+          return;
+        }
+        throw new Error('No speech was recognized in the recording. Try again without speaking over background noise.');
+      }
+      aiVoiceTranscript = serverTranscript;
+      aiVoiceFinalTranscript = aiVoiceTranscript;
+      aiVoiceInterimTranscript = '';
+      aiVoiceResultReceived = Boolean(aiVoiceTranscript);
+      if (!aiVoiceResultReceived) throw new Error('No speech was recognized in the recording. Try again.');
+      if (expectedEditRevision === aiVoiceManualEditRevision) setVoiceQuestion(aiVoiceTranscript);
+      setVoiceState(false, 'Review your transcription, then send it when ready.');
+    } catch (error) {
+      if (sessionId !== aiVoiceSessionId) return;
+      setVoiceState(false, error.message || 'The recording could not be transcribed. You can type your question instead.');
+    }
+  };
+  const startAudioCapture = (stream, sessionId) => {
+    aiMediaStream = stream;
+    aiAudioChunks = [];
+    if (!stream || !window.MediaRecorder) return;
+    try {
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+      aiMediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      aiMediaRecorder.ondataavailable = event => { if (event.data?.size) aiAudioChunks.push(event.data); };
+      aiMediaRecorder.onstop = () => {
+        const shouldTranscribe = aiVoiceFallbackRequested;
+        if (shouldTranscribe && sessionId === aiVoiceSessionId) transcribeRecordedAudio(sessionId, aiVoiceStopEditRevision);
+      };
+      aiMediaRecorder.start(250);
+    } catch (error) {
+      aiMediaRecorder = null;
+    }
+  };
+  const stopAudioCapture = transcribe => {
+    aiVoiceFallbackRequested = Boolean(transcribe);
+    if (aiMediaRecorder && aiMediaRecorder.state !== 'inactive') {
+      try { aiMediaRecorder.stop(); } catch (error) { /* The stream may already have ended. */ }
+    } else if (aiVoiceFallbackRequested) {
+      transcribeRecordedAudio(aiVoiceSessionId, aiVoiceStopEditRevision);
+    }
+    aiMediaStream?.getTracks().forEach(track => track.stop());
+    aiMediaStream = null;
+  };
+  const finishVoiceSession = (transcribe = false, message = '') => {
+    aiVoiceStarting = false;
+    aiVoiceStopRequested = true;
+    aiVoiceStopEditRevision = aiVoiceManualEditRevision;
+    if (aiVoiceRestartTimer) {
+      window.clearTimeout(aiVoiceRestartTimer);
+      aiVoiceRestartTimer = null;
+    }
+    const recognition = aiRecognition;
+    aiRecognition = null;
+    if (recognition) {
+      recognition.onstart = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try { recognition.abort(); } catch (error) { /* It may already be stopped. */ }
+    }
+    aiListening = false;
+    setVoiceState(false, message);
+    stopAudioCapture(transcribe);
+    if (aiDialog?.open && (document.activeElement === aiVoiceButton || document.activeElement === document.body)) {
+      aiQuestion?.focus({ preventScroll: true });
+    }
+  };
+  const resetVoiceControllerForNextTurn = (expectedSessionId = null) => {
+    if (expectedSessionId !== null && expectedSessionId !== aiVoiceSessionId) return;
+    // Invalidate delayed MediaRecorder/transcription callbacks from the turn
+    // that just ended before clearing their buffers.
+    aiVoiceSessionId += 1;
+    if (aiVoiceRestartTimer) {
+      window.clearTimeout(aiVoiceRestartTimer);
+      aiVoiceRestartTimer = null;
+    }
+    aiVoiceStarting = false;
+    aiListening = false;
+    aiVoiceTranscript = '';
+    aiVoiceFinalTranscript = '';
+    aiVoiceInterimTranscript = '';
+    aiVoiceError = '';
+    aiVoiceStopRequested = false;
+    aiVoiceResultReceived = false;
+    aiVoiceSeenFinalResults = new Set();
+    aiVoiceFallbackRequested = false;
+    aiVoiceRestartAttempts = 0;
+    aiSpeechServiceUnavailable = false;
+    aiVoiceRenderedSpeech = '';
+    aiVoiceRenderedText = '';
+    aiVoiceBaseText = '';
+    aiVoiceInsertStart = 0;
+    aiVoiceInsertEnd = 0;
+    aiVoiceSyntheticInput = false;
+    aiVoiceStopEditRevision = aiVoiceManualEditRevision;
+    aiRecognition = null;
+    aiAudioChunks = [];
+    aiMediaRecorder = null;
+    aiMediaStream = null;
+    setVoiceState(false, '');
+  };
+  const toggleVoiceInput = async () => {
+    if (aiListening || aiVoiceStarting) { stopVoiceInput(); return; }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { setVoiceState(false, 'Voice input is not supported in this browser. You can type your question instead.'); return; }
+    if (!aiQuestion) return;
+    if (!window.isSecureContext && !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+      setVoiceState(false, 'Voice input requires a secure HTTPS connection. You can type your question instead.');
+      return;
+    }
+    if (aiVoiceStarting) return;
+    const sessionId = ++aiVoiceSessionId;
+    let microphoneStream = null;
+    aiVoiceStarting = true;
+    setVoiceState(false, 'Requesting microphone permission…');
+    try {
+      microphoneStream = await requestMicrophonePermission();
+      if (!aiVoiceStarting) {
+        microphoneStream?.getTracks().forEach(track => track.stop());
+        return;
+      }
+      if (sessionId !== aiVoiceSessionId) {
+        microphoneStream?.getTracks().forEach(track => track.stop());
+        return;
+      }
+      if (!aiRecognition) {
+        aiRecognition = new SpeechRecognition();
+        aiRecognition.continuous = true;
+        aiRecognition.interimResults = true;
+        aiRecognition.maxAlternatives = 1;
+        aiRecognition.lang = voiceRecognitionLanguage();
+        aiRecognition.onaudiostart = () => { if (sessionId === aiVoiceSessionId) setVoiceState(true, 'Microphone active. Listening…'); };
+        aiRecognition.onsoundstart = () => { if (sessionId === aiVoiceSessionId) setVoiceState(true, 'Sound detected. Listening…'); };
+        aiRecognition.onspeechstart = () => { if (sessionId === aiVoiceSessionId) setVoiceState(true, 'Speech detected. Listening…'); };
+        aiRecognition.onspeechend = () => { if (aiListening && !aiVoiceStopRequested) setVoiceState(true, 'Pause detected. You can continue speaking…'); };
+        aiRecognition.onstart = () => {
+          if (sessionId !== aiVoiceSessionId) return;
+          aiVoiceStarting = false;
+          aiVoiceStopRequested = false;
+          aiVoiceError = '';
+          aiSpeechServiceUnavailable = false;
+          setVoiceState(true, 'Listening… Speak now. Your transcription will not be sent automatically.');
+        };
+        aiRecognition.onresult = event => {
+          if (sessionId !== aiVoiceSessionId || aiVoiceStopRequested) return;
+          let interim = '';
+          for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            const result = event.results[index];
+            const alternative = result?.[0];
+            const transcript = alternative?.transcript || '';
+            if (!transcript.trim()) continue;
+            if (result.isFinal) {
+              const confidence = Number(alternative?.confidence);
+              if (Number.isFinite(confidence) && confidence > 0 && confidence < 0.35) continue;
+              const resultKey = `${index}:${transcript.trim()}`;
+              if (aiVoiceSeenFinalResults.has(resultKey)) continue;
+              aiVoiceSeenFinalResults.add(resultKey);
+              aiVoiceFinalTranscript += `${transcript} `;
+              aiVoiceResultReceived = true;
+            }
+            else interim += transcript;
+          }
+          aiVoiceInterimTranscript = interim;
+          aiVoiceTranscript = aiVoiceFinalTranscript;
+          const value = `${aiVoiceFinalTranscript}${aiVoiceInterimTranscript}`.trim();
+          if (value) {
+            setVoiceQuestion(value);
+          }
+        };
+        aiRecognition.onerror = error => {
+          if (sessionId !== aiVoiceSessionId) return;
+          aiVoiceStarting = false;
+          aiVoiceError = error.error === 'no-speech'
+            ? ''
+            : voiceErrorMessage(error);
+          if (error.error === 'network') {
+            aiSpeechServiceUnavailable = true;
+            aiVoiceError = '';
+            setVoiceState(true, 'Browser speech service stopped. Recording continues… Stop manually to transcribe it.');
+          } else if (error.error === 'not-allowed' || error.error === 'service-not-allowed' || error.error === 'audio-capture') {
+            finishVoiceSession(false, aiVoiceError);
+            return;
+          } else if (error.error !== 'no-speech') {
+            aiVoiceError = '';
+            setVoiceState(true, 'Speech recognition paused. Reconnecting…');
+          }
+          if (aiVoiceError) setVoiceState(false, aiVoiceError);
+        };
+        aiRecognition.onend = () => {
+          if (sessionId !== aiVoiceSessionId) return;
+          aiVoiceStarting = false;
+          if (aiListening && !aiVoiceStopRequested && aiSpeechServiceUnavailable) {
+            setVoiceState(true, 'Recording continues… Stop manually to transcribe your voice.');
+            return;
+          }
+          if (aiListening && !aiVoiceStopRequested && !aiVoiceError) {
+            if (aiVoiceRestartAttempts >= MAX_VOICE_RESTART_ATTEMPTS) {
+              aiSpeechServiceUnavailable = true;
+              setVoiceState(true, 'Speech recognition keeps reconnecting. Recording continues; stop manually to transcribe it.');
+              return;
+            }
+            aiVoiceRestartAttempts += 1;
+            const delay = Math.min(250 * (2 ** Math.min(aiVoiceRestartAttempts - 1, 3)), 2000);
+            setVoiceState(true, 'Listening paused briefly. Reconnecting to speech recognition…');
+            aiVoiceRestartTimer = window.setTimeout(() => {
+              aiVoiceRestartTimer = null;
+              if (!aiListening || aiVoiceStopRequested) return;
+              try { aiRecognition.start(); } catch (error) { setVoiceState(true, 'Speech recognition is reconnecting…'); }
+            }, delay);
+            return;
+          }
+          const message = aiVoiceError
+            || (aiVoiceResultReceived || aiVoiceTranscript.trim() ? 'Review your transcription, then send it when ready.' : 'No speech was recognized. Check your microphone and speak clearly, then try again.');
+          setVoiceState(false, message);
+          if (!aiVoiceFallbackRequested && !aiSpeechServiceUnavailable) stopAudioCapture(false);
+          aiVoiceError = '';
+        };
+      }
+      aiVoiceTranscript = '';
+      aiVoiceFinalTranscript = '';
+      aiVoiceInterimTranscript = '';
+      aiVoiceSeenFinalResults = new Set();
+      aiVoiceBaseText = aiQuestion.value.trim();
+      aiVoiceRenderedSpeech = '';
+      aiVoiceRenderedText = '';
+      aiVoiceInsertStart = aiQuestion.selectionStart ?? aiQuestion.value.length;
+      aiVoiceInsertEnd = aiQuestion.selectionEnd ?? aiVoiceInsertStart;
+      aiVoiceResultReceived = false;
+      aiVoiceError = '';
+      aiVoiceStopRequested = false;
+      aiVoiceFallbackRequested = false;
+      aiVoiceRestartAttempts = 0;
+      aiSpeechServiceUnavailable = false;
+      aiRecognition.lang = voiceRecognitionLanguage();
+      aiRecognition.start();
+      // Start MediaRecorder only after SpeechRecognition has been handed the
+      // microphone. Starting both in the opposite order can cause some
+      // browsers to feed recognition weak/empty audio and return unrelated
+      // short phrases. The recorder remains available for server fallback.
+      startAudioCapture(microphoneStream, sessionId);
+    } catch (error) {
+      aiVoiceStarting = false;
+      stopAudioCapture(false);
+      microphoneStream?.getTracks().forEach(track => track.stop());
+      setVoiceState(false, voiceErrorMessage(error));
+    }
+  };
+  aiVoiceButton?.addEventListener('click', toggleVoiceInput);
+  aiDialog?.addEventListener('close', stopVoiceInput);
   aiQuestion?.addEventListener('input', () => {
     if (!aiResponse?.hidden) restoreAiPrompt(false, true);
+    if (!aiVoiceSyntheticInput) aiVoiceManualEditRevision += 1;
+    if (!aiVoiceSyntheticInput && (aiListening || aiVoiceStarting)) {
+      aiVoiceRenderedSpeech = `${aiVoiceFinalTranscript}${aiVoiceInterimTranscript}`.trim();
+      aiVoiceRenderedText = '';
+      aiVoiceInsertStart = aiQuestion.selectionStart ?? aiQuestion.value.length;
+      aiVoiceInsertEnd = aiQuestion.selectionEnd ?? aiVoiceInsertStart;
+    }
     if (aiTypedText) aiTypedText.textContent = aiQuestion.value;
+  });
+  aiQuestion?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    aiForm?.requestSubmit(aiSendButton);
   });
   document.addEventListener('click', event => {
     const shortcut = event.target.closest('[data-ai-mode]');
@@ -1346,7 +1963,13 @@
       aiQuestion?.focus();
       return;
     }
+    if (aiListening || aiVoiceStarting || aiRecognition || aiMediaRecorder || aiMediaStream) {
+      // The message is already captured in `question`; never start delayed
+      // fallback transcription after submission.
+      finishVoiceSession(false, 'Voice input stopped.');
+    }
     aiRequestPending = true;
+    const submittedVoiceSessionId = aiVoiceSessionId;
     if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
     aiPromptPanel?.classList.add('is-submitted');
     if (aiTypingLine) aiTypingLine.hidden = true;
@@ -1383,20 +2006,32 @@
         showElement(aiResponse);
         [...answer].forEach((character, index) => window.setTimeout(() => { aiResponse.textContent += character; }, index * 16));
       }
+      resetVoiceControllerForNextTurn(submittedVoiceSessionId);
+      if (result.refresh === true) {
+        if (aiRefreshTimer) window.clearTimeout(aiRefreshTimer);
+        aiRefreshTimer = window.setTimeout(() => window.location.reload(), Math.max(1800, answer.length * 16 + 350));
+      }
     } catch (error) {
       await minimumLoading;
       if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
       await Promise.all([fadeOut(aiUserMessage), fadeOut(aiStatus)]);
       if (aiQuestion) aiQuestion.value = '';
       if (aiResponse) { aiResponse.textContent = error.message; showElement(aiResponse); }
+      resetVoiceControllerForNextTurn(submittedVoiceSessionId);
     } finally {
       aiRequestPending = false;
       if (aiAnalyzingTimer) window.clearTimeout(aiAnalyzingTimer);
       aiAnalyzingTimer = null;
       aiStatus?.classList.remove('is-thinking');
+      resetVoiceControllerForNextTurn(submittedVoiceSessionId);
     }
   });
   document.addEventListener('keydown', event => {
+    if (aiDialog?.open && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'v') {
+      event.preventDefault();
+      toggleVoiceInput();
+      return;
+    }
     if (event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       openAiAssistant();
