@@ -641,11 +641,70 @@ function parseCreateRequest(question) {
   const quantity = quantityMatch ? Number(quantityMatch[1]) : 1;
   const dateRange = new RegExp(`\\s+(?:from|on)\\s+${dates[0] || '\\d{4}-\\d{2}-\\d{2}'}(?:\\s+(?:to|until|through)\\s+${dates[1] || dates[0] || '\\d{4}-\\d{2}-\\d{2}'})?`, 'i');
   const itemText = withoutPurpose
-    .replace(/^\s*(?:please\s+)?(?:request|borrow)\s*/i, '')
+    .replace(/^\s*(?:please\s+)?(?:request|borrow(?:\s+me)?)\s*/i, '')
     .replace(dateRange, '')
     .replace(/\b\d+\b/, '')
     .trim();
-  return { quantity, borrowDate: dates[0] || '', dueDate: dates[1] || dates[0] || '', purpose: cleanActionText(purposeMatch?.[1] || ''), itemName: itemText };
+  return { quantity, borrowDate: dates[0] || '', dueDate: dates[1] || dates[0] || '', purpose: cleanActionText(purposeMatch?.[1] || ''), itemName: cleanEquipmentName(itemText) };
+}
+
+const BORROW_INTENT = /^\s*(?:(?:please|kindly|can|could|may)\s+)*(?:i\s+(?:need|want|would\s+like)|we\s+need|borrow\s+me|let\s+me\s+borrow|request|borrow)\b/i;
+
+function parseNaturalBorrowRequest(question) {
+  if (!BORROW_INTENT.test(question)) return null;
+  const text = cleanActionText(question);
+  const dates = [...text.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)].map(match => match[1]);
+  const purposeMatch = text.match(/\b(?:for|purpose)\s*[:=]?\s+(.+)$/i);
+  const withoutPurpose = purposeMatch ? text.slice(0, purposeMatch.index).trim() : text;
+  const quantityMatch = withoutPurpose.match(/\b(\d{1,5}|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+  const quantity = quantityMatch ? quantityTokenValue(quantityMatch[1]) : 1;
+  const dateRange = dates.length
+    ? new RegExp(`\\s+(?:from|on)\\s+${dates[0]}(?:\\s+(?:to|until|through)\\s+${dates[1] || dates[0]})?`, 'i')
+    : null;
+  const itemName = withoutPurpose
+    .replace(/^\s*(?:(?:please|kindly|can|could|may)\s+)*(?:i\s+(?:need|want|would\s+like)|we\s+need|borrow\s+me|let\s+me\s+borrow|request|borrow)\s*/i, '')
+    .replace(dateRange || /$^/, '')
+    .replace(quantityMatch ? new RegExp(`\\b${quantityMatch[1]}\\b`, 'i') : /$^/, '')
+    .replace(/\b(?:copies|items|units|of)\b/gi, '')
+    .trim();
+  return {
+    quantity,
+    borrowDate: dates[0] || '',
+    dueDate: dates[1] || '',
+    purpose: cleanActionText(purposeMatch?.[1] || ''),
+    itemName: cleanEquipmentName(itemName),
+  };
+}
+
+function mergeBorrowRequestDraft(question, draft = {}) {
+  const parsed = parseCreateRequest(question) || parseNaturalBorrowRequest(question) || {};
+  const merged = { ...draft, ...parsed };
+  if (!parsed.quantity && draft.quantity === undefined) merged.quantity = 1;
+  if (!merged.itemName) {
+    const item = cleanActionText(question)
+      .replace(/\b(?:from|on|until|through|to)\s+\d{4}-\d{2}-\d{2}\b/gi, '')
+      .replace(/\b(?:for|purpose)\s*[:=]?\s+.+$/i, '')
+      .replace(/^\s*(?:the|a|an|some)\s+/i, '')
+      .trim();
+    if (item && !/^\d{4}-\d{2}-\d{2}$/.test(item) && !/^\d+$/.test(item)) merged.itemName = item;
+  }
+  const dateParts = [...question.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)].map(match => match[1]);
+  if (dateParts[0]) merged.borrowDate = merged.borrowDate || dateParts[0];
+  if (dateParts[1]) merged.dueDate = dateParts[1];
+  if (!merged.dueDate && merged.borrowDate && dateParts.length === 1 && /\b(?:due|until|through|to)\b/i.test(question)) merged.dueDate = merged.borrowDate;
+  const quantity = question.match(/\b(\d{1,5}|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+  if (quantity && /\b(?:quantity|copies|items|units|need|want|borrow|request)\b/i.test(question)) merged.quantity = quantityTokenValue(quantity[1]);
+  const purpose = question.match(/\b(?:for|purpose)\s*[:=]?\s+(.+)$/i);
+  if (purpose) merged.purpose = cleanActionText(purpose[1]);
+  return merged;
+}
+
+function borrowRequestPrompt(draft) {
+  if (!draft.itemName) return 'Which equipment would you like to borrow, and how many copies do you need?';
+  if (!draft.borrowDate) return `What borrow date should I use for ${draft.quantity} × ${draft.itemName}? Please use YYYY-MM-DD.`;
+  if (!draft.dueDate) return 'What due date should I use? Please use YYYY-MM-DD.';
+  if (!draft.purpose) return 'What is the purpose of this borrowing request?';
+  return '';
 }
 
 function parseRequestStatusAction(question) {
@@ -691,6 +750,30 @@ function executeEquipmentUpdate(user, action) {
   return { answer: `Done. “${saved.name}” was updated: ${fields.map(field => `${field} is now ${action.changes[field]}`).join(', ')}.`, refresh: true, mutation: { type: 'update', entity: 'equipment', id: action.item.id, record: saved } };
 }
 
+function executeBorrowRequest(user, createRequest) {
+  if (!createRequest.itemName || !createRequest.borrowDate || !createRequest.dueDate || !createRequest.purpose) {
+    return { answer: borrowRequestPrompt(createRequest) };
+  }
+  if (!validIsoDate(createRequest.borrowDate) || !validIsoDate(createRequest.dueDate) || createRequest.dueDate < createRequest.borrowDate || createRequest.borrowDate < todayPhilippines()) {
+    return { answer: 'Please provide valid dates in YYYY-MM-DD format; the borrow date cannot be in the past and the due date must not be earlier.' };
+  }
+  if (!Number.isSafeInteger(createRequest.quantity) || createRequest.quantity < 1) return { answer: 'Quantity must be a whole number of at least 1.' };
+  if (createRequest.purpose.length > 300) return { answer: 'Purpose must be 300 characters or fewer.' };
+  const found = findEquipment(user, createRequest.itemName).rows;
+  if (found.length !== 1) return { answer: found.length ? `I found multiple active items matching “${createRequest.itemName}”. Please use the exact equipment name.` : `I could not find an active item matching “${createRequest.itemName}” in ${user.department}.` };
+  const item = found[0];
+  if (item.condition === 'Needs repair') return { answer: `“${item.name}” cannot be requested because it needs repair.` };
+  const available = availableCopies(item, createRequest.borrowDate, createRequest.dueDate);
+  if (available < createRequest.quantity) return { answer: `Only ${available} copies of “${item.name}” are available for those dates.` };
+  const result = db.prepare('INSERT INTO borrow_requests (user_id,equipment_id,borrow_date,due_date,purpose,quantity) VALUES (?,?,?,?,?,?)').run(user.id, item.id, createRequest.borrowDate, createRequest.dueDate, createRequest.purpose, createRequest.quantity);
+  const saved = db.prepare('SELECT id, status FROM borrow_requests WHERE id=? AND user_id=?').get(result.lastInsertRowid, user.id);
+  if (result.changes !== 1 || !saved) return { answer: 'The request was not verified in the database, so I cannot report it as created.' };
+  const { notifyDepartmentAdmins } = require('../middleware/notifications');
+  notifyDepartmentAdmins(item.department, 'new-request', `${user.name} requested ${createRequest.quantity} × ${item.name} for ${createRequest.borrowDate} to ${createRequest.dueDate}.`, saved.id);
+  actionAuditInsert.run(user.id, 'create_request', JSON.stringify({ request_id: saved.id, equipment_id: item.id, quantity: createRequest.quantity }), Date.now());
+  return { answer: `Done. Request #${saved.id} was created for ${createRequest.quantity} × ${item.name}, ${createRequest.borrowDate} to ${createRequest.dueDate}.` };
+}
+
 function handleAssistantAction(req, question) {
   const user = req.session.user;
   const normalized = question.trim().toLowerCase();
@@ -700,6 +783,11 @@ function handleAssistantAction(req, question) {
   if (req.session.aiEquipmentDraft && ACTION_CANCEL.test(normalized)) {
     delete req.session.aiEquipmentDraft;
     return { answer: 'Cancelled. No inventory changes were made.' };
+  }
+
+  if (req.session.aiBorrowRequestDraft && ACTION_CANCEL.test(normalized)) {
+    delete req.session.aiBorrowRequestDraft;
+    return { answer: 'Cancelled. No borrowing request was created.' };
   }
 
   if (pending && ACTION_CANCEL.test(normalized)) {
@@ -762,26 +850,23 @@ function handleAssistantAction(req, question) {
     return { answer: `Done. Request #${request.id} for “${request.equipment}” is now ${nextStatus}${nextStatus === 'rejected' && requestStatus.reason ? ` (${requestStatus.reason})` : ''}.` };
   }
 
-  const createRequest = parseCreateRequest(question);
-  if (createRequest) {
+  const explicitCreateRequest = parseCreateRequest(question);
+  const storedBorrowDraft = req.session.aiBorrowRequestDraft;
+  const borrowDraft = storedBorrowDraft && (!storedBorrowDraft.createdAt || Date.now() - storedBorrowDraft.createdAt < 10 * 60 * 1000)
+    ? storedBorrowDraft
+    : null;
+  if (!borrowDraft && storedBorrowDraft) delete req.session.aiBorrowRequestDraft;
+  const naturalCreateRequest = parseNaturalBorrowRequest(question);
+  if (explicitCreateRequest || naturalCreateRequest || borrowDraft) {
     if (!['borrower', 'admin'].includes(user.role) || (user.role === 'admin' && user.admin_scope === 'system')) return { answer: 'Your account cannot create borrowing requests.' };
-    if (!createRequest.itemName || !createRequest.borrowDate || !createRequest.dueDate || !createRequest.purpose) return { answer: 'To create a request, provide the equipment name, two ISO dates, quantity, and purpose. Example: “Request 2 laptops from 2026-12-10 to 2026-12-12 for a presentation.”' };
-    if (!validIsoDate(createRequest.borrowDate) || !validIsoDate(createRequest.dueDate) || createRequest.dueDate < createRequest.borrowDate || createRequest.borrowDate < todayPhilippines()) return { answer: 'Please provide valid dates in YYYY-MM-DD format; the borrow date cannot be in the past and the due date must not be earlier.' };
-    if (!Number.isSafeInteger(createRequest.quantity) || createRequest.quantity < 1) return { answer: 'Quantity must be a whole number of at least 1.' };
-    if (createRequest.purpose.length > 300) return { answer: 'Purpose must be 300 characters or fewer.' };
-    const found = findEquipment(user, createRequest.itemName).rows;
-    if (found.length !== 1) return { answer: found.length ? `I found multiple active items matching “${createRequest.itemName}”. Please use the exact equipment name.` : `I could not find an active item matching “${createRequest.itemName}” in ${user.department}.` };
-    const item = found[0];
-    if (item.condition === 'Needs repair') return { answer: `“${item.name}” cannot be requested because it needs repair.` };
-    const available = availableCopies(item, createRequest.borrowDate, createRequest.dueDate);
-    if (available < createRequest.quantity) return { answer: `Only ${available} copies of “${item.name}” are available for those dates.` };
-    const result = db.prepare('INSERT INTO borrow_requests (user_id,equipment_id,borrow_date,due_date,purpose,quantity) VALUES (?,?,?,?,?,?)').run(user.id, item.id, createRequest.borrowDate, createRequest.dueDate, createRequest.purpose, createRequest.quantity);
-    const saved = db.prepare('SELECT id, status FROM borrow_requests WHERE id=? AND user_id=?').get(result.lastInsertRowid, user.id);
-    if (result.changes !== 1 || !saved) return { answer: 'The request was not verified in the database, so I cannot report it as created.' };
-    const { notifyDepartmentAdmins } = require('../middleware/notifications');
-    notifyDepartmentAdmins(item.department, 'new-request', `${user.name} requested ${createRequest.quantity} × ${item.name} for ${createRequest.borrowDate} to ${createRequest.dueDate}.`, saved.id);
-    actionAuditInsert.run(user.id, 'create_request', JSON.stringify({ request_id: saved.id, equipment_id: item.id, quantity: createRequest.quantity }), Date.now());
-    return { answer: `Done. Request #${saved.id} was created for ${createRequest.quantity} × ${item.name}, ${createRequest.borrowDate} to ${createRequest.dueDate}.` };
+    const createRequest = mergeBorrowRequestDraft(question, borrowDraft || explicitCreateRequest || naturalCreateRequest || {});
+    const missingPrompt = borrowRequestPrompt(createRequest);
+    if (missingPrompt) {
+      req.session.aiBorrowRequestDraft = { ...createRequest, createdAt: Date.now() };
+      return { answer: missingPrompt };
+    }
+    delete req.session.aiBorrowRequestDraft;
+    return executeBorrowRequest(user, createRequest);
   }
 
   const naturalAdd = parseNaturalAddRequest(question, user);

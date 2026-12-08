@@ -34,7 +34,8 @@
     if (!shortcut || !['Enter', ' '].includes(event.key)) return;
     if (focusShortcutSearch(shortcut)) event.preventDefault();
   });
-  let themePreference = ['system', 'light', 'dark'].includes(root.dataset.themePreference) ? root.dataset.themePreference : 'system';
+  const themeLockedToSystem = root.dataset.themeLocked === 'system';
+  let themePreference = themeLockedToSystem ? 'system' : (['system', 'light', 'dark'].includes(root.dataset.themePreference) ? root.dataset.themePreference : 'system');
   const themeStorageKey = root.dataset.themeStorageKey || 'cspc-theme:guest';
   const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
   const resolveSystemTheme = () => systemThemeQuery.matches ? 'dark' : 'light';
@@ -450,7 +451,7 @@
   };
   let themeTransitionTimer;
   const applyThemePreference = (preference, persist = false, animate = false, sourceEvent = null, sourceElement = null) => {
-    const nextPreference = ['system', 'light', 'dark'].includes(preference) ? preference : 'system';
+    const nextPreference = themeLockedToSystem ? 'system' : (['system', 'light', 'dark'].includes(preference) ? preference : 'system');
     const nextTheme = nextPreference === 'system' ? resolveSystemTheme() : nextPreference;
     const appearanceChanged = nextTheme !== theme;
     const updateTheme = () => {
@@ -458,7 +459,7 @@
       theme = nextTheme;
       root.dataset.themePreference = themePreference;
       root.dataset.theme = theme;
-      if (persist) {
+      if (persist || themeLockedToSystem) {
         try { localStorage.setItem(themeStorageKey, themePreference); } catch (error) { /* Theme remains active for this page. */ }
       }
       updateButtons();
@@ -545,10 +546,14 @@
     window.addEventListener('resize', placeCollapsedThemeSwitcher, { passive: true });
   }
   document.querySelectorAll('[data-theme-choice]').forEach(button => {
+    if (themeLockedToSystem && button.dataset.themeChoice !== 'system') {
+      button.disabled = true;
+      button.setAttribute('aria-disabled', 'true');
+    }
     button.addEventListener('click', event => applyThemePreference(button.dataset.themeChoice, true, true, event));
   });
   document.querySelectorAll('[data-theme-toggle]').forEach(button => {
-    button.addEventListener('click', () => applyThemePreference(theme === 'dark' ? 'light' : 'dark', true, true));
+    button.addEventListener('click', () => applyThemePreference(themeLockedToSystem ? 'system' : theme === 'dark' ? 'light' : 'dark', true, true));
   });
   const followSystemTheme = () => {
     if (themePreference === 'system') applyThemePreference('system', false, true);
@@ -561,7 +566,7 @@
     if (!document.hidden) followSystemTheme();
   });
   window.addEventListener('storage', event => {
-    if (event.key === themeStorageKey) applyThemePreference(event.newValue || 'system', false, true);
+    if (!themeLockedToSystem && event.key === themeStorageKey) applyThemePreference(event.newValue || 'system', false, true);
   });
   const shortcutsDialog = document.querySelector('[data-keyboard-shortcuts-dialog]');
   const shortcutsCloseButton = shortcutsDialog?.querySelector('[data-keyboard-shortcuts-close]');
