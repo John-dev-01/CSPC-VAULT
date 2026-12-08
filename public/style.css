@@ -3403,6 +3403,7 @@ html[data-nav-leaving="down"] .app > .content > main {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
+  cursor: pointer;
   box-shadow: none;
   transition: color .16s ease, background-color .16s ease, border-color .16s ease;
 }
@@ -5579,11 +5580,14 @@ html[data-sidebar="hidden"] .app.sidebar-portal > .content { margin-left: 58px; 
 /* Keep the borrower header groups level with the top of the shared content area. */
 .borrower-requests-page .admin-stock-heading {
   align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 .borrower-requests-page .request-queue-heading-meta {
   display: flex;
+  min-width: 240px;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   margin-top: 0;
   align-items: flex-end;
 }

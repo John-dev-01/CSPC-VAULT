@@ -22,7 +22,7 @@ function page(req, title, body, options = {}) {
   const flash = req.session.flash; delete req.session.flash;
   const path = req.path || '';
   const themeStorageKey = u ? `cspc-theme:user:${u.id}` : 'cspc-theme:guest';
-  const themeLockedToSystem = Boolean(u);
+  const themeLockedToSystem = false;
   const replayIntro = !u && (path === '/login' || path === '/register');
   const sectionTitle = !u ? '' : u.role === 'admin'
     ? (path === '/admin/chat' || path === '/admin/messages' ? 'Chat' : path === '/admin/dashboard' ? 'Dashboard' : path.startsWith('/admin/equipment') || path.startsWith('/admin/categories') ? 'Manage stock' : path.startsWith('/admin/department-admins') ? 'Department accounts' : 'Request queue')
