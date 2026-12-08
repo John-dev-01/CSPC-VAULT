@@ -393,6 +393,53 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
   .ai-assistant-send[data-ai-tooltip]::after { transition: none; }
 }
 
+/* Shared borrower workspace geometry: keep each page in the same readable column. */
+@media (min-width: 769px) {
+  .app.borrower-portal > .content {
+    width: calc(100% - var(--sidebar-width, 224px));
+    margin-left: var(--sidebar-width, 224px);
+  }
+  .app.borrower-portal > .content > main {
+    width: min(100%, 1440px);
+    margin: 0 auto;
+    padding: 28px clamp(24px, 3vw, 48px) 48px;
+  }
+}
+.borrower-portal > .content > main :is(.admin-stock-heading, .catalog-heading, .chat-page-heading) {
+  gap: 16px;
+}
+.borrower-portal > .content > main .admin-stock-heading { margin-bottom: 16px; }
+.borrower-portal > .content > main .admin-items-toolbar { gap: 16px; margin-top: 20px; margin-bottom: 14px; }
+.borrower-portal > .content > main .chat-page { max-width: none; gap: 14px; }
+.borrower-requests-page .request-queue-heading-meta { min-width: 240px; gap: 6px; }
+.borrower-requests-page .request-queue-search {
+  width: 240px;
+  max-width: 240px;
+  height: 42px;
+  flex: 0 0 auto;
+}
+@media (max-width: 768px) {
+  .app.borrower-portal > .content,
+  html[data-sidebar="hidden"] .app.borrower-portal > .content {
+    width: 100%;
+    margin-left: 0;
+  }
+  .app.borrower-portal > .content > main {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 22px 18px 36px;
+  }
+  .borrower-portal > .content > main .admin-items-toolbar { margin-top: 16px; }
+  .borrower-requests-page .request-queue-heading-meta { width: 100%; min-width: 0; }
+  .borrower-requests-page .request-queue-search {
+    width: 100%;
+    max-width: none;
+    height: 42px;
+    flex: 0 0 42px;
+  }
+}
+
 /* Multiline voice transcription: reserve the action-button column and grow with text. */
 .ai-assistant-input-wrap {
   align-items: flex-end;
