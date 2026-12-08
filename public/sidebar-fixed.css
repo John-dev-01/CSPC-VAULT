@@ -410,6 +410,8 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
 }
 .borrower-portal > .content > main .admin-stock-heading { margin-bottom: 16px; }
 .borrower-portal > .content > main .admin-items-toolbar { gap: 16px; margin-top: 20px; margin-bottom: 14px; }
+.borrower-portal > .content > main .catalog-heading:has(+ .borrower-equipment-items-toolbar) { margin-bottom: 8px; }
+.borrower-portal > .content > main .borrower-equipment-items-toolbar { margin-top: 8px; margin-bottom: 10px; }
 .borrower-portal > .content > main .chat-page { max-width: none; gap: 14px; }
 .borrower-requests-page .request-queue-heading-meta {
   min-width: 240px;
@@ -428,7 +430,7 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
     flex-wrap: wrap;
     align-items: center;
     column-gap: 16px;
-    row-gap: 16px;
+    row-gap: 8px;
   }
   .borrower-requests-page:has(.borrower-request-empty) .admin-stock-heading {
     display: contents;
@@ -444,6 +446,7 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
   .borrower-requests-page:has(.borrower-request-empty) .request-queue-heading-meta .catalog-count {
     flex: 0 0 240px;
     order: 2;
+    align-self: flex-end;
     text-align: right;
   }
   .borrower-requests-page:has(.borrower-request-empty) .request-queue-search {
