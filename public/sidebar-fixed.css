@@ -414,13 +414,38 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
 .borrower-requests-page .request-queue-heading-meta {
   min-width: 240px;
   gap: 6px;
-  margin-top: 16px;
+  margin-top: 0;
 }
 .borrower-requests-page .request-queue-search {
   width: 240px;
   max-width: 240px;
   height: 42px;
   flex: 0 0 auto;
+}
+@media (min-width: 769px) {
+  .borrower-requests-page:has(.borrower-request-empty) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    column-gap: 16px;
+    row-gap: 16px;
+  }
+  .borrower-requests-page:has(.borrower-request-empty) .admin-stock-heading {
+    display: contents;
+  }
+  .borrower-requests-page:has(.borrower-request-empty) .admin-stock-heading > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .borrower-requests-page:has(.borrower-request-empty) .request-queue-heading-meta {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+  .borrower-requests-page:has(.borrower-request-empty) .borrower-request-empty {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
 }
 @media (max-width: 768px) {
   .app.borrower-portal > .content,
