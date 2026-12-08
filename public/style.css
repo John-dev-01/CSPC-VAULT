@@ -5575,3 +5575,12 @@ html[data-sidebar="hidden"] .app.sidebar-portal > .content { margin-left: 58px; 
 .keyboard-shortcuts-footnote {
   text-align: center;
 }
+
+/* Keep the borrower header groups level with the top of the shared content area. */
+.borrower-requests-page .admin-stock-heading {
+  align-items: flex-start;
+}
+.borrower-requests-page .request-queue-heading-meta {
+  margin-top: 0;
+  align-items: flex-end;
+}
