@@ -676,6 +676,73 @@ function parseNaturalBorrowRequest(question) {
   };
 }
 
+const NATURAL_MONTHS = Object.freeze({
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+});
+
+function isoFromParts(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function naturalBorrowDates(question) {
+  const text = cleanActionText(question);
+  const isoDates = [...text.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)].map(match => match[1]).filter(validIsoDate);
+  if (isoDates.length) return { borrowDate: isoDates[0], dueDate: isoDates[1] || '' };
+
+  const todayYear = Number(todayPhilippines().slice(0, 4));
+  const monthPattern = Object.keys(NATURAL_MONTHS).join('|');
+  const first = text.match(new RegExp(`\\b(${monthPattern})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b`, 'i'));
+  if (!first) return { borrowDate: '', dueDate: '' };
+  const month = NATURAL_MONTHS[first[1].toLowerCase()];
+  const day = Number(first[2]);
+  let year = first[3] ? Number(first[3]) : todayYear;
+  let borrowDate = isoFromParts(year, month, day);
+  if (!borrowDate) return { borrowDate: '', dueDate: '' };
+  if (!first[3] && borrowDate < todayPhilippines()) {
+    year += 1;
+    borrowDate = isoFromParts(year, month, day);
+  }
+
+  const afterFirst = text.slice(first.index + first[0].length);
+  const second = afterFirst.match(/\b(?:to|until|through|until)\s+(?:(?:the|on)\s+)?(?:(january|february|march|april|may|june|july|august|september|october|november|december)\s+)?(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i);
+  if (!second) return { borrowDate, dueDate: '' };
+  const dueMonth = second[1] ? NATURAL_MONTHS[second[1].toLowerCase()] : month;
+  const dueYear = second[3] ? Number(second[3]) : year;
+  return { borrowDate, dueDate: isoFromParts(dueYear, dueMonth, Number(second[2])) };
+}
+
+function parseBorrowerBorrowRequest(question) {
+  const intent = parseNaturalBorrowRequest(question);
+  const dates = naturalBorrowDates(question);
+  if (!intent && !dates.borrowDate && !dates.dueDate) return null;
+  const parsed = intent || {};
+  return {
+    quantity: parsed.quantity,
+    itemName: parsed.itemName || '',
+    purpose: parsed.purpose || '',
+    borrowDate: dates.borrowDate || parsed.borrowDate || '',
+    dueDate: dates.dueDate || parsed.dueDate || '',
+  };
+}
+
+function borrowerAlternativeEquipment(user, itemName, borrowDate, dueDate, quantity, excludedId = 0, category = '') {
+  const tokens = `${normalizeName(itemName)} ${category}`.toLowerCase().split(/[^a-z0-9]+/).filter(token => token.length > 2);
+  if (!tokens.length) return [];
+  return db.prepare(`SELECT id, name, category, quantity, condition, department
+    FROM equipment WHERE department=? AND archived_at IS NULL ORDER BY name COLLATE NOCASE`).all(user.department)
+    .map(item => ({
+      ...item,
+      score: tokens.reduce((score, token) => score + (item.name.toLowerCase().includes(token) ? 3 : item.category.toLowerCase().includes(token) ? 1 : 0), 0),
+      available: item.condition === 'Needs repair' ? 0 : availableCopies(item, borrowDate, dueDate),
+    }))
+    .filter(item => item.id !== excludedId && item.score > 0 && item.available >= quantity)
+    .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name))
+    .slice(0, 3);
+}
+
 function mergeBorrowRequestDraft(question, draft = {}) {
   const parsed = parseCreateRequest(question) || parseNaturalBorrowRequest(question) || {};
   const merged = { ...draft, ...parsed };
@@ -774,11 +841,113 @@ function executeBorrowRequest(user, createRequest) {
   return { answer: `Done. Request #${saved.id} was created for ${createRequest.quantity} × ${item.name}, ${createRequest.borrowDate} to ${createRequest.dueDate}.` };
 }
 
+const BORROWER_AI_PURPOSE = 'Requested through Borrower AI';
+
+function executeBorrowerAiRequest(user, draft) {
+  if (user.role !== 'borrower') return { answer: 'Only an authenticated borrower can submit a borrower request.' };
+  if (!draft.itemId || !validIsoDate(draft.borrowDate) || !validIsoDate(draft.dueDate) || draft.dueDate < draft.borrowDate || draft.borrowDate < todayPhilippines()) {
+    return { answer: 'I could not verify the requested dates, so nothing was submitted.' };
+  }
+  if (!Number.isSafeInteger(draft.quantity) || draft.quantity < 1) return { answer: 'I could not verify a valid whole-number quantity, so nothing was submitted.' };
+  const item = db.prepare('SELECT id, name, category, quantity, condition, department FROM equipment WHERE id=? AND department=? AND archived_at IS NULL').get(draft.itemId, user.department);
+  if (!item) return { answer: 'That equipment is no longer active in your department, so nothing was submitted.' };
+  if (item.condition === 'Needs repair') return { answer: `“${item.name}” needs repair and cannot be requested.` };
+  const available = availableCopies(item, draft.borrowDate, draft.dueDate);
+  if (available < draft.quantity) return { answer: `The availability changed. Only ${available} ${item.name} ${available === 1 ? 'copy is' : 'copies are'} available for those dates, so nothing was submitted.` };
+  const result = db.prepare('INSERT INTO borrow_requests (user_id,equipment_id,borrow_date,due_date,purpose,quantity) VALUES (?,?,?,?,?,?)')
+    .run(user.id, item.id, draft.borrowDate, draft.dueDate, BORROWER_AI_PURPOSE, draft.quantity);
+  const saved = db.prepare('SELECT id, status FROM borrow_requests WHERE id=? AND user_id=?').get(result.lastInsertRowid, user.id);
+  if (result.changes !== 1 || !saved || saved.status !== 'pending') return { answer: 'The request was not verified in the database, so I cannot report it as created.' };
+  const { notifyDepartmentAdmins } = require('../middleware/notifications');
+  notifyDepartmentAdmins(item.department, 'new-request', `${user.name} requested ${draft.quantity} × ${item.name} for ${draft.borrowDate} to ${draft.dueDate}.`, saved.id);
+  actionAuditInsert.run(user.id, 'create_request', JSON.stringify({ request_id: saved.id, equipment_id: item.id, quantity: draft.quantity, source: 'borrower_ai' }), Date.now());
+  return { answer: `Successfully submitted. Request #${saved.id} for ${draft.quantity} × ${item.name} is awaiting department admin approval.`, refresh: true };
+}
+
+function handleBorrowerBorrowAction(req, question) {
+  const user = req.session.user;
+  if (user.role !== 'borrower') return null;
+  const normalized = question.trim().toLowerCase();
+  const pending = req.session.aiPendingAction?.type === 'borrow_request'
+    && Date.now() - req.session.aiPendingAction.createdAt < 10 * 60 * 1000
+    ? req.session.aiPendingAction : null;
+  if (req.session.aiPendingAction && !pending) delete req.session.aiPendingAction;
+
+  if (pending && ACTION_CANCEL.test(normalized)) {
+    delete req.session.aiPendingAction;
+    return { answer: 'Cancelled. No borrowing request was created.' };
+  }
+  if (pending && ACTION_CONFIRM.test(normalized)) {
+    delete req.session.aiPendingAction;
+    return executeBorrowerAiRequest(user, pending.payload);
+  }
+
+  const storedDraft = req.session.aiBorrowRequestDraft;
+  const draft = storedDraft && (!storedDraft.createdAt || Date.now() - storedDraft.createdAt < 10 * 60 * 1000) ? storedDraft : null;
+  if (storedDraft && !draft) delete req.session.aiBorrowRequestDraft;
+  const parsed = parseBorrowerBorrowRequest(question);
+  if (!draft && !parsed) return null;
+
+  const merged = {
+    ...(draft || {}),
+    ...(parsed || {}),
+    quantity: parsed?.quantity || draft?.quantity || 1,
+    itemName: parsed?.itemName || draft?.itemName || '',
+    borrowDate: parsed?.borrowDate || draft?.borrowDate || '',
+    dueDate: parsed?.dueDate || draft?.dueDate || '',
+    purpose: parsed?.purpose || draft?.purpose || BORROWER_AI_PURPOSE,
+    createdAt: Date.now(),
+  };
+  if (!merged.itemName) {
+    req.session.aiBorrowRequestDraft = merged;
+    return { answer: 'Which equipment would you like to borrow, and how many copies do you need?' };
+  }
+  if (!Number.isSafeInteger(merged.quantity) || merged.quantity < 1) {
+    req.session.aiBorrowRequestDraft = merged;
+    return { answer: 'How many copies would you like to borrow? Please provide a whole-number quantity.' };
+  }
+  if (!merged.borrowDate || !merged.dueDate) {
+    req.session.aiBorrowRequestDraft = merged;
+    return { answer: `I found the borrowing request for ${merged.quantity} × ${merged.itemName}. What pickup and return dates would you prefer? You can say “December 10 to 12” or use YYYY-MM-DD dates.` };
+  }
+  if (!validIsoDate(merged.borrowDate) || !validIsoDate(merged.dueDate) || merged.dueDate < merged.borrowDate || merged.borrowDate < todayPhilippines()) {
+    req.session.aiBorrowRequestDraft = merged;
+    return { answer: 'Please provide a valid pickup and return date range. The pickup date cannot be in the past, and the return date must be on or after it.' };
+  }
+
+  const matches = findEquipment(user, merged.itemName).rows;
+  if (matches.length !== 1) {
+    const alternatives = borrowerAlternativeEquipment(user, merged.itemName, merged.borrowDate, merged.dueDate, merged.quantity);
+    if (matches.length > 1) return { answer: `I found multiple active items matching “${merged.itemName}”. Please tell me the exact equipment name.` };
+    if (alternatives.length) return { answer: `I could not find an exact match for “${merged.itemName}”, but these available alternatives may work: ${alternatives.map(item => `${item.name} (${item.available} available)`).join(', ')}. Which one would you like?` };
+    return { answer: `I could not find an available active item matching “${merged.itemName}” in ${user.department}.` };
+  }
+  const item = matches[0];
+  if (item.condition === 'Needs repair') return { answer: `“${item.name}” needs repair and cannot be requested.` };
+  const available = availableCopies(item, merged.borrowDate, merged.dueDate);
+  if (available < merged.quantity) {
+    const alternatives = borrowerAlternativeEquipment(user, merged.itemName, merged.borrowDate, merged.dueDate, merged.quantity, item.id, item.category);
+    if (alternatives.length) return { answer: `Only ${available} ${item.name} ${available === 1 ? 'copy is' : 'copies are'} available for those dates. Available alternatives: ${alternatives.map(candidate => `${candidate.name} (${candidate.available} available)`).join(', ')}.` };
+    return { answer: `Only ${available} ${item.name} ${available === 1 ? 'copy is' : 'copies are'} available for those dates. Please choose a smaller quantity or different dates.` };
+  }
+
+  delete req.session.aiBorrowRequestDraft;
+  req.session.aiPendingAction = {
+    type: 'borrow_request',
+    payload: { itemId: item.id, itemName: item.name, quantity: merged.quantity, borrowDate: merged.borrowDate, dueDate: merged.dueDate },
+    createdAt: Date.now(),
+  };
+  return { answer: `I found ${merged.quantity} available ${item.name}${merged.quantity === 1 ? '' : 's'} for ${merged.borrowDate} to ${merged.dueDate}. I’ll submit the request for department admin approval. Shall I proceed?` };
+}
+
 function handleAssistantAction(req, question) {
   const user = req.session.user;
   const normalized = question.trim().toLowerCase();
   const pending = req.session.aiPendingAction && Date.now() - req.session.aiPendingAction.createdAt < 10 * 60 * 1000 ? req.session.aiPendingAction : null;
   if (!pending) delete req.session.aiPendingAction;
+
+  const borrowerBorrowResult = handleBorrowerBorrowAction(req, question);
+  if (borrowerBorrowResult) return borrowerBorrowResult;
 
   if (req.session.aiEquipmentDraft && ACTION_CANCEL.test(normalized)) {
     delete req.session.aiEquipmentDraft;

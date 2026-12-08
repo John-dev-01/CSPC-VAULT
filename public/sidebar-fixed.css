@@ -424,8 +424,9 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
 }
 @media (min-width: 769px) {
   .borrower-requests-page:has(.borrower-request-empty) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 240px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     column-gap: 16px;
     row-gap: 16px;
   }
@@ -433,17 +434,26 @@ html[data-sidebar="hidden"] .sidebar-appearance-controls .theme-switcher { displ
     display: contents;
   }
   .borrower-requests-page:has(.borrower-request-empty) .admin-stock-heading > :first-child {
-    grid-column: 1;
-    grid-row: 1;
+    flex: 0 1 calc(100% - 256px);
+    min-width: 0;
+    order: 1;
   }
   .borrower-requests-page:has(.borrower-request-empty) .request-queue-heading-meta {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: start;
+    display: contents;
+  }
+  .borrower-requests-page:has(.borrower-request-empty) .request-queue-heading-meta .catalog-count {
+    flex: 0 0 240px;
+    order: 2;
+    text-align: right;
+  }
+  .borrower-requests-page:has(.borrower-request-empty) .request-queue-search {
+    flex: 0 0 240px;
+    order: 4;
   }
   .borrower-requests-page:has(.borrower-request-empty) .borrower-request-empty {
-    grid-column: 1;
-    grid-row: 2;
+    flex: 0 1 calc(100% - 256px);
+    min-width: 0;
+    order: 3;
     margin: 0;
   }
 }
