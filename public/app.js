@@ -1471,6 +1471,11 @@
   const aiDialog = document.querySelector('[data-ai-dialog]');
   const aiForm = aiDialog?.querySelector('[data-ai-form]');
   const aiQuestion = aiDialog?.querySelector('#ai-question');
+  const resizeAiQuestion = () => {
+    if (!aiQuestion || aiQuestion.tagName !== 'TEXTAREA') return;
+    aiQuestion.style.height = 'auto';
+    aiQuestion.style.height = `${aiQuestion.scrollHeight}px`;
+  };
   const aiVoiceButton = aiDialog?.querySelector('[data-ai-voice]');
   const aiSendButton = aiDialog?.querySelector('[data-ai-send]');
   const aiVoiceStatus = aiDialog?.querySelector('[data-ai-voice-status]');
@@ -1549,6 +1554,7 @@
     if (aiTypingLine) aiTypingLine.hidden = false;
     if (aiCursor) aiCursor.hidden = false;
     if (clearInput && aiQuestion) aiQuestion.value = '';
+    resizeAiQuestion();
     if (aiTypedText) aiTypedText.textContent = aiQuestion?.value || '';
     if (aiUserMessage) { aiUserMessage.hidden = true; aiUserMessage.classList.remove('is-fading-out'); }
     if (aiStatus) { aiStatus.hidden = true; aiStatus.classList.remove('is-fading-out', 'is-thinking'); }
@@ -1933,6 +1939,7 @@
   aiVoiceButton?.addEventListener('click', toggleVoiceInput);
   aiDialog?.addEventListener('close', stopVoiceInput);
   aiQuestion?.addEventListener('input', () => {
+    resizeAiQuestion();
     if (!aiResponse?.hidden) restoreAiPrompt(false, true);
     if (!aiVoiceSyntheticInput) aiVoiceManualEditRevision += 1;
     if (!aiVoiceSyntheticInput && (aiListening || aiVoiceStarting)) {
@@ -1968,6 +1975,8 @@
       aiQuestion?.focus();
       return;
     }
+    initAudio();
+    if (performance.now() - lastUiClickSoundAt > 120) playUiSound('click');
     if (aiListening || aiVoiceStarting || aiRecognition || aiMediaRecorder || aiMediaStream) {
       // The message is already captured in `question`; never start delayed
       // fallback transcription after submission.
@@ -2009,7 +2018,10 @@
       if (aiResponse) {
         aiResponse.textContent = '';
         showElement(aiResponse);
-        [...answer].forEach((character, index) => window.setTimeout(() => { aiResponse.textContent += character; }, index * 16));
+        [...answer].forEach((character, index) => window.setTimeout(() => {
+          aiResponse.textContent += character;
+          playAiTypingSound();
+        }, index * 16));
       }
       resetVoiceControllerForNextTurn(submittedVoiceSessionId);
       if (result.refresh === true) {
@@ -2052,6 +2064,8 @@
   let soundEnabled = localStorage.getItem(soundStorageKey) !== 'off';
   let audioContext = null;
   let lastHoverSound = 0;
+  let lastUiClickSoundAt = 0;
+  let typingSoundBusyUntil = 0;
   const soundToggle = document.querySelector('[data-sound-toggle]');
   const soundOnIcon = '<path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/>';
   const soundOffIcon = '<path d="m4 10 5 5h4V6L9 10H4Z"/><path d="m17 9 4 6m0-6-4 6"/>';
@@ -2085,6 +2099,13 @@
     oscillator.start();
     oscillator.stop(audioContext.currentTime + (kind === 'click' ? .11 : .065));
   };
+  const playAiTypingSound = () => {
+    if (!soundEnabled || !audioContext) return;
+    const now = audioContext.currentTime;
+    if (now < typingSoundBusyUntil) return;
+    typingSoundBusyUntil = now + .065;
+    playUiSound('hover');
+  };
   updateSoundButton();
   const interactiveSelector = 'a, button, input, select, textarea, summary, [role="button"], [role="tab"], [data-clickable]';
   const interactiveTarget = target => target?.closest?.(interactiveSelector);
@@ -2107,6 +2128,7 @@
       localStorage.setItem(soundStorageKey, soundEnabled ? 'on' : 'off');
       updateSoundButton();
     }
+    lastUiClickSoundAt = performance.now();
     playUiSound('click');
   });
   document.addEventListener('keydown', () => initAudio(), { once: true, capture: true });
