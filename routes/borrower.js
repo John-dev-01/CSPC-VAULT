@@ -143,11 +143,11 @@ router.get('/my-requests', guard, (req, res) => {
   const emptyMessage = search || status
     ? 'No requests match these filters. Try changing or clearing them.'
     : 'You have no requests yet.';
-  const heading = `<div class="admin-stock-heading borrower-request-heading"><div><span class="catalog-kicker">YOUR ACTIVITY</span><h1>My requests</h1></div><div class="borrower-request-heading-meta"><span class="catalog-count">${rows.length} ${rows.length === 1 ? 'matching request' : 'matching requests'}</span>${searchForm}</div></div>`;
+  const heading = `<header class="admin-stock-heading borrower-request-heading"><div class="borrower-request-heading-copy"><span class="catalog-kicker">YOUR ACTIVITY</span><h1>My requests</h1><p>Track the status and history of your equipment requests.</p></div><div class="borrower-request-heading-meta"><span class="catalog-count">${rows.length} ${rows.length === 1 ? 'matching request' : 'matching requests'}</span>${searchForm}</div></header>`;
   const requestTable = rows.length
     ? `<div class="request-table-wrap borrower-request-history"><table class="request-table" aria-label="My borrowing requests"><thead><tr><th>Item</th><th>Qty</th><th>Borrow</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(row => `<tr><td>${esc(row.name)}</td><td>${row.quantity}</td><td>${esc(row.borrow_date)}</td><td>${esc(row.due_date)}</td><td>${badge(row.status)}${row.status === 'approved' && row.due_date < today() ? ' <span class="badge rejected">overdue</span>' : ''}${row.status === 'rejected' && row.rejection_reason ? `<small class="rejection-reason">Reason: ${esc(row.rejection_reason)}</small>` : ''}</td><td class="acts">${row.status === 'pending' ? `<form method="post" action="/requests/${row.id}/cancel"><button class="link">Cancel</button></form>` : ''}</td></tr>`).join('')}</tbody></table></div>`
-    : `<p class="muted">${emptyMessage}${!search && !status ? ' <a href="/equipment">Browse equipment</a> to start one.' : ''}</p>`;
-  res.send(req.app.locals.page(req, 'My requests', `${heading}${requestTable}`, { sidebarControls }));
+    : `<section class="borrower-request-empty" aria-live="polite"><p class="muted">${emptyMessage}</p>${!search && !status ? '<a class="borrower-request-empty-link" href="/equipment">Browse equipment <span aria-hidden="true">→</span></a>' : ''}</section>`;
+  res.send(req.app.locals.page(req, 'My requests', `<div class="borrower-requests-page">${heading}${requestTable}</div>`, { sidebarControls }));
 });
 
 router.post('/requests/:id/cancel', guard, (req, res) => {
