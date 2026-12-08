@@ -5583,7 +5583,7 @@ html[data-sidebar="hidden"] .app.sidebar-portal > .content { margin-left: 58px; 
 .borrower-requests-page .request-queue-heading-meta {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   margin-top: 0;
   align-items: flex-end;
 }
